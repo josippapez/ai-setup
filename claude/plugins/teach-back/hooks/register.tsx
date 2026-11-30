@@ -2,13 +2,16 @@ import { atom, read, update } from 'claude-code'
 import type { ElementTable, EngineInterface, Register } from 'claude-code'
 
 import type { Answer, Lesson, Offer, Question, Section, Verdict } from '../types'
+import { VISUAL_SCHEMA, drawVisual, visualProblems } from './visuals'
 
 const PANE = 'teach-back'
 const TOOL = 'mcp__teach-back__lesson'
 const KEEP = 30
+const MAX_BODY = 350
+const MAX_WHY = 260
 
 // Change the tag when Lesson's fields change: it declines what an earlier version stored.
-const lessons = atom({ plugin: 'teach-back', key: 'lessons' } as const, [] as Lesson[], { shape: 'lessons-1' })
+const lessons = atom({ plugin: 'teach-back', key: 'lessons' } as const, [] as Lesson[], { shape: 'lessons-2' })
 const current = atom({ plugin: 'teach-back', key: 'current' } as const, null as string | null)
 const step = atom({ plugin: 'teach-back', key: 'step' } as const, 0)
 const preparing = atom({ plugin: 'teach-back', key: 'preparing' } as const, false)
@@ -31,8 +34,9 @@ const SCHEMA = {
         required: ['heading', 'body'],
         properties: {
           heading: { type: 'string' },
-          body: { type: 'string', description: 'Markdown, two to six short plain sentences.' },
-          why: { type: 'string', description: 'Why it was done this way: the alternative that lost, and why it lost.' },
+          body: { type: 'string', description: `Markdown, at most ${MAX_BODY} characters: one lead sentence, then at most three short bullets.` },
+          visual: VISUAL_SCHEMA,
+          why: { type: 'string', description: `At most ${MAX_WHY} characters. Why it was done this way: the alternative that lost, and why it lost.` },
           files: { type: 'array', items: { type: 'string' }, description: 'Repo-relative paths, on sections about the code.' },
           code: {
             type: 'object',
@@ -74,6 +78,13 @@ type LessonInput = Pick<Lesson, 'title' | 'ask' | 'summary' | 'sections' | 'ques
 // The model writes the input, so check what the pane relies on before storing it.
 export function problemsOf(input: LessonInput): string[] {
   const problems: string[] = []
+  input.sections.forEach((s, i) => {
+    const at = `sections[${i}]`
+    if (s.body.length > MAX_BODY) problems.push(`${at}: body is ${s.body.length} characters, at most ${MAX_BODY}: show part of it in a visual or cut it`)
+    if (s.why && s.why.length > MAX_WHY) problems.push(`${at}: why is ${s.why.length} characters, at most ${MAX_WHY}`)
+    if (s.visual) problems.push(...visualProblems(s.visual).map(problem => `${at}.visual: ${problem}`))
+  })
+  if (input.sections.length > 2 && !input.sections.some(s => s.visual)) problems.push('sections: none has a visual, add one where a picture says it faster than text')
   input.questions.forEach((q, i) => {
     const at = `questions[${i}]`
     if (q.kind === 'choice') {
@@ -243,23 +254,28 @@ function listView($: EngineInterface, ui: ElementTable, list: Lesson[], isPrepar
   )
 }
 
-function sectionCard($: EngineInterface, ui: ElementTable, lesson: Lesson, s: Section, i: number) {
+function sectionCard($: EngineInterface, ui: ElementTable, lesson: Lesson, s: Section, i: number, columns: number) {
   const { Box, Button, Code, Markdown, Text } = ui
 
   return (
     <Box flexDirection="column" gap={1}>
-      {i === 0 && lesson.ask && <Text dimColor>Asked: {lesson.ask}</Text>}
-      {i === 0 && <Text italic>{lesson.summary}</Text>}
+      {i === 0 && (
+        <Box flexDirection="column" borderStyle="round" borderColor="gray" paddingX={1}>
+          {lesson.ask && <Text dimColor>Asked: {lesson.ask}</Text>}
+          <Markdown text={lesson.summary} />
+        </Box>
+      )}
       <Text bold color="cyan">
         {s.heading}
       </Text>
       <Markdown text={s.body} />
+      {s.visual && drawVisual(ui, s.visual, columns)}
       {s.why && (
         <Box flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1}>
           <Text bold color="yellow">
             Why this way
           </Text>
-          <Text wrap="wrap">{s.why}</Text>
+          <Markdown text={s.why} />
         </Box>
       )}
       {s.code && <Code source={s.code.source} language={s.code.isDiff ? 'diff' : s.code.language} path={s.code.path} format={s.code.isDiff ? 'diff' : undefined} />}
@@ -305,7 +321,7 @@ function questionCard($: EngineInterface, ui: ElementTable, lesson: Lesson, q: Q
             <Text bold color={VERDICT_COLOR[v]}>
               {VERDICT_MARK[v]}
             </Text>
-            <Text wrap="wrap">{q.explain}</Text>
+            <Markdown text={q.explain} />
           </Box>
         )}
         {review}
@@ -342,7 +358,7 @@ function questionCard($: EngineInterface, ui: ElementTable, lesson: Lesson, q: Q
           )}
           {a.feedback && <Text wrap="wrap">{a.feedback}</Text>}
           <Text dimColor>A good answer:</Text>
-          <Text wrap="wrap">{q.modelAnswer}</Text>
+          <Markdown text={q.modelAnswer} />
           {!a.verdict && (
             <Box gap={2}>
               <Button key={`self-right-${i}`} plain hotkey="y" label="I had it" onPress={() => answerAt($, lesson.id, i, { ...a, verdict: 'right' })} />
@@ -392,7 +408,7 @@ function resultsCard($: EngineInterface, ui: ElementTable, lesson: Lesson) {
   )
 }
 
-function lessonView($: EngineInterface, ui: ElementTable, lesson: Lesson, at: number) {
+function lessonView($: EngineInterface, ui: ElementTable, lesson: Lesson, at: number, columns: number) {
   const { Box, Button, Progress, Text } = ui
   const S = lesson.sections.length
   const total = S + lesson.questions.length
@@ -400,7 +416,7 @@ function lessonView($: EngineInterface, ui: ElementTable, lesson: Lesson, at: nu
   const label = here < S ? `Lesson ${here + 1} of ${S}` : here < total ? `Question ${here - S + 1} of ${total - S}` : 'Results'
   const section = lesson.sections[here]
   const question = lesson.questions[here - S]
-  const body = section ? sectionCard($, ui, lesson, section, here) : question ? questionCard($, ui, lesson, question, here - S) : resultsCard($, ui, lesson)
+  const body = section ? sectionCard($, ui, lesson, section, here, columns) : question ? questionCard($, ui, lesson, question, here - S) : resultsCard($, ui, lesson)
   const go = (to: number) => update($, step, () => to)
 
   return (
@@ -545,6 +561,9 @@ export const register: Register = on => {
     const lesson = list.find(one => one.id === id)
     if (!lesson) return listView($, ui, list, await read($, preparing), await read($, project))
 
-    return lessonView($, ui, lesson, await read($, step))
+    // Less the pane's padding and a code block's. Wings asks for a pane with no props, so no width.
+    const { bodyColumns }: Partial<typeof e.props> = e.props
+
+    return lessonView($, ui, lesson, await read($, step), Math.min(72, Math.max(36, (bodyColumns ?? 51) - 6)))
   })
 }

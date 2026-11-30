@@ -2,7 +2,9 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
+import { drawDiagram } from '../hooks/diagram'
 import { parseGrade, problemsOf } from '../hooks/register'
+import type { Visual } from '../types'
 
 const TOOL = 'mcp__teach-back__lesson'
 const PANE = { title: 'Teach-back', isFocused: true, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} } as const
@@ -49,14 +51,14 @@ for (const surface of ['terminal', 'desktop'] as const) {
 
     const ui = await mount($, surface)
     expect((await ui.find({ type: 'Text', text: 'Where the retry lives' }))?.text).toBe('Where the retry lives')
-    expect(await ui.find({ type: 'Text', text: /Every caller gets it/ })).toBeDefined()
+    expect(await ui.find({ type: 'Markdown', text: /Every caller gets it/ })).toBeDefined()
 
     await ui.press({ key: 'next' })
     expect(await ui.find({ type: 'Text', text: 'How it is proven' })).toBeDefined()
     await ui.press({ key: 'next' })
     await ui.press({ key: 'pick-0-1' })
     expect(await ui.find({ type: 'Text', text: /✓ Right/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /every caller gets it/ })).toBeDefined()
+    expect(await ui.find({ type: 'Markdown', text: /every caller gets it/ })).toBeDefined()
 
     await ui.press({ key: 'next' })
     await ui.input({ key: 'explain-1', text: 'It stops after three tries.' })
@@ -82,7 +84,7 @@ test('with no grade from the model, the person marks the answer themselves', asy
   await ui.press({ key: 'next' })
   await ui.input({ key: 'explain-0', text: 'No idea.' })
   expect(await ui.find({ type: 'Text', text: /Did you have it/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: 'So a dead API fails fast.' })).toBeDefined()
+  expect(await ui.find({ type: 'Markdown', text: 'So a dead API fails fast.' })).toBeDefined()
 
   await ui.press({ key: 'self-wrong-0' })
   expect(await ui.find({ type: 'Text', text: /✗ Not quite/ })).toBeDefined()
@@ -131,4 +133,121 @@ test('a grade is read from the first JSON object in the reply, or not at all', (
   expect(problemsOf({ ...LESSON, questions: [{ kind: 'explain', prompt: 'p', modelAnswer: '', rubric: 'r' }] } as never)).toEqual([
     'questions[0]: an explain question needs modelAnswer and rubric',
   ])
+})
+
+const VISUALS: Visual[] = [
+  { kind: 'flow', steps: [{ label: 'Call the API' }, { label: 'Wait and retry', note: 'Three times at most.', mark: 'new' }] },
+  { kind: 'before-after', before: ['One failed call ends the sync'], after: ['It retries **three** times'] },
+  { kind: 'table', columns: ['Option', 'Why it lost'], rows: [['Retry in the job', 'Only one caller | gets it']] },
+  { kind: 'diagram', nodes: [{ id: 'a', label: 'Job' }, { id: 'b', label: 'Client', mark: 'changed' }], edges: [{ from: 'a', to: 'b', label: 'sync' }, { from: 'b', to: 'a', label: 'gives up' }] },
+]
+
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`each kind of visual is drawn in its part, on ${surface}`, async ($, on) => {
+    engine(on)
+    await start($)
+    const ran = await $.tool.run({ tool: TOOL, tool_use_id: 't1', ...LESSON, sections: VISUALS.map(visual => ({ heading: visual.kind, body: 'Look:', visual })) })
+    expect(ran.deny).toBeUndefined()
+
+    const ui = await mount($, surface)
+    expect(await ui.find({ type: 'Text', text: '2. Wait and retry (new)' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'Three times at most.' })).toBeDefined()
+    await ui.press({ key: 'next' })
+    expect(await ui.find({ type: 'Text', text: 'Before' })).toBeDefined()
+    expect(await ui.find({ type: 'Markdown', text: '- It retries **three** times' })).toBeDefined()
+    await ui.press({ key: 'next' })
+    expect(await ui.find({ type: 'Markdown', text: '| Option | Why it lost |\n| --- | --- |\n| Retry in the job | Only one caller \\| gets it |' })).toBeDefined()
+    await ui.press({ key: 'next' })
+    expect(await ui.find({ type: 'Markdown', text: /```text[\s\S]*Client \(changed\)[\s\S]*```\n\nAlso:\n\n- Client → Job: gives up/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+test('a diagram draws branches, a join and a long edge with every line meeting', () => {
+  const { text, notes } = drawDiagram(
+    {
+      kind: 'diagram',
+      nodes: [
+        { id: 'req', label: 'Request' },
+        { id: 'check', label: 'Token valid?', mark: 'new' },
+        { id: 'no', label: '401' },
+        { id: 'load', label: 'Load order' },
+        { id: 'log', label: 'Log' },
+      ],
+      edges: [
+        { from: 'req', to: 'check' },
+        { from: 'check', to: 'no', label: 'no' },
+        { from: 'check', to: 'load', label: 'yes' },
+        { from: 'no', to: 'log' },
+        { from: 'load', to: 'log' },
+        { from: 'req', to: 'log', label: 'timing' },
+      ],
+    },
+    50,
+  )
+  expect(text.split('\n')).toEqual([
+      '             ┌─────────┐',
+      '             │ Request │',
+      '             └────┬────┘',
+      '           ┌──────┴───────┐',
+      '           ▼              │',
+      '┌─────────────────────┐   │',
+      '│ Token valid? (new)  │   │',
+      '└──────────┬──────────┘   │',
+      '   ┌───────┴─────┐        │',
+      '   │             │        └─┐',
+      '   ▼ no          ▼ yes      │',
+      '┌─────┐   ┌─────────────┐   │',
+      '│ 401 │   │ Load order  │   │',
+      '└──┬──┘   └──────┬──────┘   │',
+      '   └────────────┬┴──────────┘',
+      '                ▼',
+      '             ┌─────┐',
+      '             │ Log │',
+      '             └─────┘',
+  ])
+  expect(notes).toEqual(['Request → Log: timing'])
+})
+
+test('a lesson that is a wall of text or has a visual that cannot be drawn is refused', () => {
+  const part = LESSON.sections[1]!
+  expect(problemsOf({ ...LESSON, sections: [part, part, part] })).toEqual(['sections: none has a visual, add one where a picture says it faster than text'])
+  expect(problemsOf({ ...LESSON, sections: [{ ...part, body: 'x'.repeat(351), why: 'x'.repeat(261) }] })).toEqual([
+    'sections[0]: body is 351 characters, at most 350: show part of it in a visual or cut it',
+    'sections[0]: why is 261 characters, at most 260',
+  ])
+  const visual = (v: unknown) => problemsOf({ ...LESSON, questions: [], sections: [{ ...part, visual: v as Visual }] })
+  const nodes = [1, 2, 3, 4, 5, 6].map(id => ({ id: String(id), label: `Box ${id}` }))
+  expect(visual({ kind: 'flow', steps: [{ label: 'One' }] })).toEqual(['sections[0].visual: a flow needs two to six steps'])
+  expect(visual({ kind: 'before-after', before: ['x'] })).toEqual(['sections[0].visual: a before-after needs one to four points in before and in after'])
+  expect(visual({ kind: 'table', columns: ['a', 'b'], rows: [['1']] })).toEqual(['sections[0].visual: every table row needs one cell per column'])
+  expect(visual({ kind: 'diagram', nodes, edges: [{ from: '1', to: '9' }] })).toEqual(['sections[0].visual: no node for the edge 1 → 9'])
+  expect(visual({ kind: 'diagram', nodes, edges: nodes.slice(1).map(({ id }) => ({ from: '1', to: id })) })).toEqual([
+    'sections[0].visual: at most 3 boxes fit side by side: group some, or use a table',
+  ])
+  expect(visual({ kind: 'svg' })).toEqual(['sections[0].visual: kind is flow, diagram, before-after or table'])
+})
+
+test('a pane asked for with no width still draws a diagram', async ($, on) => {
+  engine(on)
+  await start($)
+  await $.tool.run({ tool: TOOL, tool_use_id: 't1', ...LESSON, sections: VISUALS.slice(3).map(visual => ({ heading: 'Who calls whom', body: 'Look:', visual })) })
+
+  const ui = await $.ui.mount({ plugin: 'teach-back', component: 'Pane', requestId: 'teach-back', surface: 'desktop', props: {} as never })
+  expect(await ui.find({ type: 'Markdown', text: /┌─+┐\n *│ +Job/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a table of three columns is a card per row where the pane is narrow', async ($, on) => {
+  engine(on)
+  await start($)
+  const visual: Visual = { kind: 'table', columns: ['Check', 'Old', 'New'], rows: [['Sweep', 'Crashes', 'Passes']] }
+  await $.tool.run({ tool: TOOL, tool_use_id: 't1', ...LESSON, sections: [visual].map(one => ({ heading: 'Proof', body: 'Look:', visual: one })) })
+
+  const narrow = await mount($, 'desktop')
+  expect(await narrow.find({ type: 'Markdown', text: '**Sweep**\n\n- Old: Crashes\n- New: Passes' })).toBeDefined()
+  await narrow.unmount()
+  const wide = await $.ui.mount({ plugin: 'teach-back', component: 'Pane', requestId: 'teach-back', surface: 'terminal', props: { ...PANE, bodyColumns: 90 } })
+  expect(await wide.find({ type: 'Markdown', text: /^\| Check \| Old \| New \|/ })).toBeDefined()
+  await wide.unmount()
 })

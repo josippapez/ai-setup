@@ -1,7 +1,23 @@
+/** What a box or a step is in this change. */
+export type Mark = 'new' | 'changed' | 'removed' | 'problem'
+
+export type Diagram = {
+  kind: 'diagram'
+  nodes: { id: string; label: string; mark?: Mark }[]
+  edges: { from: string; to: string; label?: string }[]
+}
+
+export type Visual =
+  | Diagram
+  | { kind: 'flow'; steps: { label: string; note?: string; mark?: Mark }[] }
+  | { kind: 'before-after'; before: string[]; after: string[] }
+  | { kind: 'table'; columns: string[]; rows: string[][] }
+
 export type Section = {
   heading: string
   /** Markdown. */
   body: string
+  visual?: Visual
   /** Why it was done this way, and the alternative that lost. */
   why?: string
   files?: string[]

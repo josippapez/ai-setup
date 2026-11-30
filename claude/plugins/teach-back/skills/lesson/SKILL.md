@@ -35,11 +35,31 @@ Each section is one thing the person needs to understand. Order them like this, 
 For each section:
 
 - `heading`: plain words, no jargon the person hasn't seen.
-- `body`: markdown, two to six short sentences. Explain each project name the first time.
-- `why`: why it is done this way. Name the alternative that lost and the reason it lost. Fill it on every section where a choice was made: it is the part a handed-over ticket loses.
+- `body`: markdown, 350 characters at most. One lead sentence that says the point, then at most three bullets of about a dozen words. Bold the one or two words that matter. Explain each project name the first time. Never repeat in text what the visual already shows.
+- `visual`: what the section shows instead of telling, see below.
+- `why`: why it is done this way, 260 characters at most. Name the alternative that lost and the reason it lost. Fill it on every section where a choice was made: it is the part a handed-over ticket loses.
 - `files`: repo-relative paths, on the code sections.
 - `code`: the smallest snippet that shows the idea, 25 lines at most, only on code sections. A diff hunk with `isDiff: true` when the before and after matter.
 - Skip mechanics (renames, formatting, lockfiles, version bumps) unless they matter.
+
+### Show it
+
+The person learns from a picture faster than from a paragraph. Before you write a `body`, ask what the section would look like drawn, and write text only for what the drawing can't say. Most sections get a visual. Leave it out only where there is nothing to draw, and never draw decoration.
+
+| The section says | Visual |
+| --- | --- |
+| What changed for someone: the problem, the rule, what a user sees | `before-after` |
+| Steps in order: a request's path, a job, a lifecycle with no branches | `flow` |
+| What talks to what, a branch, a state machine, a fan-out | `diagram` |
+| Options and why they lost, cases and their result, the rule per status | `table` |
+| The exact lines that carry the idea | `code`, not a visual |
+
+- The idea section nearly always wants a `diagram` or a `flow`. The problem section nearly always wants a `before-after`.
+- Use `mark` on the boxes the change is about, so the eye goes there first: `new`, `changed`, `removed` (gone after the change) or `problem` (where it went wrong). Leave the rest unmarked.
+- A `diagram` shows one state, nearly always how it works now. Never mix before and now in one drawing: the old way goes in a `before-after`, or in a diagram of its own in the problem section.
+- Give a `diagram` two to eight boxes of one to four words, at most three side by side, and one to three words on the arrows that carry a condition or a message. The pane lays it out: give the boxes and arrows, never draw one in characters in the `body`.
+- Keep a table cell to a few words, and to two columns where you can: the pane is narrow.
+- A section has a visual or `code`, seldom both.
 
 `summary` is two or three sentences for someone who wasn't there: the problem, the idea, and the result. `ask` is the one-line request.
 
