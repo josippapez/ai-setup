@@ -29,16 +29,6 @@ Anything with no API and no DOM behind it:
 
 Prefer keyboard over clicking: `key` with a shortcut is faster and lands more reliably than hunting for coordinates. For anything inside a web page use the browse tools, which read the DOM and click by snapshot ref.
 
-## Unblocking a stuck chrome-devtools call
-
-One specific rescue worth knowing. Chrome 144+ shows a native "Allow remote debugging?" dialog on the first connection after a Chrome restart, and it blocks every chrome-devtools tool until dismissed. Retrying never clears it, and a blocked call waits out the MCP `execution` timeout, 12 hours by default unless `mcp.timeout` or the server's own `timeout` sets less. So clear it before the first chrome-devtools call after a Chrome restart:
-
-1. `get_screenshot` and look for the dialog.
-2. `left_click` Allow at its coordinates.
-3. Screenshot again to confirm it is gone, then re-run the chrome-devtools call.
-
-A chrome-devtools call that hangs right after a Chrome restart is almost always this dialog.
-
 ## Hitting the right pixel
 
 - Screenshots draw a red crosshair at the cursor. After a click, compare crosshair to target: if it missed, adjust proportionally and in large steps first.
