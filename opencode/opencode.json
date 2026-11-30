@@ -32,16 +32,6 @@
         "@upstash/context7-mcp"
       ]
       },
-      "chrome-devtools": {
-      "type": "local",
-      "command": [
-        "npx",
-        "-y",
-        "chrome-devtools-mcp@latest",
-        "--autoConnect"
-      ],
-      "timeout": { "catalog": 120000, "execution": 120000 }
-      },
       "browse": {
       "type": "local",
       "command": [

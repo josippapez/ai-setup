@@ -20,21 +20,14 @@
       "@upstash/context7-mcp"
     ]
   },
-  "chrome-devtools": {
+  "browse": {
     "type": "stdio",
     "command": "npx",
     "args": [
       "-y",
-      "chrome-devtools-mcp@latest",
-      "--autoConnect",
-      "--filesystem-root",
-      "/tmp"
-    ]
-  },
-  "browse": {
-    "type": "stdio",
-    "command": "npx",
-    "args": ["-y", "@opencode/browse@latest", "mcp"],
+      "@opencode/browse@latest",
+      "mcp"
+    ],
     "env": {
       "OPENCODE_BROWSER_TOOLS": "plain"
     }
