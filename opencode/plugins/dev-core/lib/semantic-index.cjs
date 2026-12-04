@@ -2,7 +2,10 @@
 
 const { fork } = require('node:child_process');
 
-const MODEL_ID = 'Xenova/bge-small-en-v1.5';
+// The same BAAI weights as Xenova/bge-small-en-v1.5, in a newer export with fused attention:
+// 45 against 31 texts/s on WebGPU fp16 for ~470-token chunks, the same rank on every ranking-eval
+// question, and vectors at cosine 0.99999 of the Xenova export's, so existing indexes stay valid.
+const MODEL_ID = 'onnx-community/bge-small-en-v1.5-ONNX';
 // 8-bit weights: 87 ms a chunk on one thread, against 108 ms for fp32 on two, with
 // vectors at cosine 0.99+ of fp32's (measured on 64 README chunks).
 const MODEL_DTYPE = 'q8';
