@@ -5,7 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { createContext } = require('../lib/context.cjs');
 const { CONFIG_DIR } = require('../lib/platform.cjs');
-const { getDocFiles } = require('../lib/docs.cjs');
+const { getDocFiles, ignoreFileHash } = require('../lib/docs.cjs');
 const { relativePath, writeFileNoFollow } = require('../lib/fs-utils.cjs');
 const { waitUntilReady, embedDocsChunks, isReady, shutdown, MODEL_ID, MODEL_DTYPE } = require('../lib/semantic-index.cjs');
 const { saveRecords, readRecords } = require('../lib/doc-index.cjs');
@@ -24,9 +24,11 @@ const MAX_FILE_BYTES = 1_000_000;
 // Bumped 7 -> 8 when records gained a content hash, so a checkout with new mtimes reuses unchanged chunks.
 // Bumped 8 -> 9 when vectors became int8. An 8 build reused "i8:" lines as Float32 and wrote
 // 97-number garbage vectors that no version could load; the bump makes it re-embed instead.
-const SCHEMA_VERSION = 9;
-// Version 8 indexes hold Float32 vectors that this version still reads, so they are reused.
-const REUSABLE_SCHEMA_VERSIONS = new Set([8, SCHEMA_VERSION]);
+// Bumped 9 -> 10 when each chunk kept one vector instead of two.
+const SCHEMA_VERSION = 10;
+// Version 8 indexes hold Float32 vectors that this version still reads, and 8 and 9 hold a
+// second vector per chunk that reading drops, so all three are reused.
+const REUSABLE_SCHEMA_VERSIONS = new Set([8, 9, SCHEMA_VERSION]);
 
 function indexPath(context) { return path.join(context.root, CONFIG_DIR, 'repo-docs', 'repo-docs-index.json'); }
 function metaPath(context) { return path.join(path.dirname(indexPath(context)), 'repo-docs-index.meta.json'); }
@@ -35,9 +37,13 @@ function stampPath(context) { return path.join(path.dirname(indexPath(context)),
 // "<done> <total>" while a build runs, for the status-line mod; removed with the lock.
 function headPath(context) { return path.join(path.dirname(indexPath(context)), 'index-build.head'); }
 function progressPath(context) { return path.join(path.dirname(indexPath(context)), 'index-build.progress'); }
+// The hash of the repo-docs-ignore file the index was built with.
+function ignoreStatePath(context) { return path.join(path.dirname(indexPath(context)), 'index-build.ignore'); }
 // A build saves what it has embedded here about once a minute, so one that stops partway
 // (its session closed) loses at most that much. Only builds read it; find_docs never sees a half-built index.
-function checkpointPath(context) { return path.join(path.dirname(indexPath(context)), `repo-docs-index.checkpoint-v${SCHEMA_VERSION}.json`); }
+function checkpointPath(context, version = SCHEMA_VERSION) { return path.join(path.dirname(indexPath(context)), `repo-docs-index.checkpoint-v${version}.json`); }
+// A build that stopped partway before a schema bump left its checkpoint under the old version.
+const reusableCheckpoints = context => [...REUSABLE_SCHEMA_VERSIONS].map(v => checkpointPath(context, v));
 const CHECKPOINT_MS = 60 * 1000;
 
 // A build that shows no sign of life for this long is treated as crashed or hung and
@@ -163,6 +169,13 @@ function builtAtOtherHead(context) {
   if (!head) return false;
   try { return fs.readFileSync(headPath(context), 'utf8') !== head; } catch { return true; }
 }
+// An ignore-file edit changes which docs belong in the index, so it needs a build like a branch switch.
+// No state file reads as built without one, so repos that never had an ignore file never rebuild for it.
+function builtWithOtherIgnore(context) {
+  let built = '';
+  try { built = fs.readFileSync(ignoreStatePath(context), 'utf8'); } catch {}
+  return built !== ignoreFileHash(context.root);
+}
 
 // Groups the prior index's records by path, keyed to their mtime and content hash, so
 // buildDocIndex can reuse cached chunks verbatim for files whose mtime or content is unchanged.
@@ -171,7 +184,7 @@ async function loadPriorCache(context) {
   let indexCurrent = false;
   try { indexCurrent = REUSABLE_SCHEMA_VERSIONS.has(JSON.parse(fs.readFileSync(metaPath(context), 'utf8')).schemaVersion); } catch {}
   // A checkpoint is newer than the index, so its groups replace the index's.
-  for (const file of [indexCurrent && indexPath(context), checkpointPath(context)]) {
+  for (const file of [indexCurrent && indexPath(context), ...reusableCheckpoints(context)]) {
     const records = file && await readRecords(file);
     if (!records) continue;
     const groups = new Map();
@@ -208,8 +221,14 @@ async function buildDocIndex(context, { force = false } = {}) {
   removeAbandonedTempFiles(context);
   const head = gitHead(context);
   try {
-    const result = await runBuild(context);
+    let ignore, result;
+    // An ignore edit mid-build stops the build at a checkpoint; it goes again on the new file list.
+    do {
+      ignore = ignoreFileHash(context.root);
+      result = await runBuild(context, ignore);
+    } while (result.ignoreChanged);
     if (head) try { writeFileNoFollow(headPath(context), head); } catch {}
+    try { writeFileNoFollow(ignoreStatePath(context), ignore); } catch {}
     return result;
   } finally {
     markBuilt(context);
@@ -218,7 +237,7 @@ async function buildDocIndex(context, { force = false } = {}) {
   }
 }
 
-async function runBuild(context) {
+async function runBuild(context, ignore) {
   const priorCache = await loadPriorCache(context);
   let updated = 0, unchanged = 0, skipped = 0;
   const files = getDocFiles(context);
@@ -253,6 +272,10 @@ async function runBuild(context) {
   }
   let checkpointedAt = Date.now();
   for (let start = 0; start < changed.length; start += DOCS_PER_ROUND) {
+    if (ignoreFileHash(context.root) !== ignore) {
+      await saveRecords(slots.flat(), checkpointPath(context));
+      return { ignoreChanged: true };
+    }
     try { writeFileNoFollow(progressPath(context), `${start} ${changed.length}`); } catch {}
     const round = changed.slice(start, start + DOCS_PER_ROUND);
     const results = await embedDocsChunks(round.map(d => ({ path: d.rel, text: d.content })));
@@ -265,7 +288,7 @@ async function runBuild(context) {
       for (const ch of (results && results[k]) || []) {
         // A live worker skipping one bad chunk keeps today's behavior.
         if (!ch.vector) continue;
-        records.push({ path: doc.rel, heading: ch.headingPath, content: ch.text, startLine: ch.startLine, embedding: ch.vector, ctxEmbedding: ch.ctxVector, mtime: doc.mtime, hash: doc.hash });
+        records.push({ path: doc.rel, heading: ch.headingPath, content: ch.text, startLine: ch.startLine, embedding: ch.vector, mtime: doc.mtime, hash: doc.hash });
       }
       if (records.length) { slots[doc.i] = records; updated++; }
     });
@@ -285,11 +308,11 @@ async function runBuild(context) {
   // schemaVersion===current in meta is then guaranteed a complete matching index.
   await saveRecords(all, indexPath(context));
   writeFileNoFollow(metaPath(context), JSON.stringify({ model: MODEL_ID, dtype: MODEL_DTYPE, schemaVersion: SCHEMA_VERSION }));
-  fs.rmSync(checkpointPath(context), { force: true });
+  for (const file of reusableCheckpoints(context)) fs.rmSync(file, { force: true });
   return { updated, unchanged, skipped, cache: indexPath(context) };
 }
 
-module.exports = { buildDocIndex, cancelTrailingBuilds, indexPath, builtAtOtherHead, buildProgress };
+module.exports = { buildDocIndex, cancelTrailingBuilds, indexPath, builtAtOtherHead, builtWithOtherIgnore, buildProgress };
 
 if (require.main === module) {
   (async () => {

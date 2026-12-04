@@ -2,7 +2,10 @@
 
 const { fork } = require('node:child_process');
 
-const MODEL_ID = 'Xenova/bge-small-en-v1.5';
+// The same BAAI weights as Xenova/bge-small-en-v1.5, in a newer export with fused attention:
+// 45 against 31 texts/s on WebGPU fp16 for ~470-token chunks, the same rank on every ranking-eval
+// question, and vectors at cosine 0.99999 of the Xenova export's, so existing indexes stay valid.
+const MODEL_ID = 'onnx-community/bge-small-en-v1.5-ONNX';
 // 8-bit weights: 87 ms a chunk on one thread, against 108 ms for fp32 on two, with
 // vectors at cosine 0.99+ of fp32's (measured on 64 README chunks).
 const MODEL_DTYPE = 'q8';
@@ -83,8 +86,9 @@ if (require.main === module && process.send) {
 
     const { chunkMarkdown } = require('./chunker.cjs');
     // Chunks are sized with the model's own tokenizer, leaving room for [CLS] and
-    // [SEP], so none is cut at the context limit and loses its tail. The budget
-    // covers the context-prefixed text, the longer of the two a chunk is embedded as.
+    // [SEP], so none is cut at the context limit and loses its tail. The budget still
+    // counts the doc path and heading prefix chunks were once also embedded with, so a
+    // re-embedded doc gets the same chunks as the ones older indexes hold.
     const maxTokens = MODEL_MAX_TOKENS - 2;
     // Vectors for texts in order, EMBED_BATCH per model run. A batch that throws is
     // retried one text at a time, so a bad text costs only itself (null). The server
@@ -120,23 +124,19 @@ if (require.main === module && process.send) {
           const countTokens = (t, headingPath) =>
             tokenizer.encode(context(headingPath) + t, { add_special_tokens: false }).length;
           try {
-            return chunkMarkdown(String(text || ''), { maxTokens, countTokens })
-              .map(ch => ({ ch, texts: [ch.text, context(ch.headingPath) + ch.text] }));
+            return chunkMarkdown(String(text || ''), { maxTokens, countTokens });
           } catch {
             return null; // this doc alone fails
           }
         });
         let vectors;
         try {
-          vectors = await vectorsOf(splits.flatMap(split => (split || []).flatMap(c => c.texts)), 'bulk');
+          vectors = await vectorsOf(splits.flatMap(split => (split || []).map(ch => ch.text)), 'bulk');
         } catch {
           vectors = null;
         }
         let next = 0;
-        const chunks = splits.map(split => split && vectors && split.map(({ ch }) => {
-          const vector = vectors[next++], ctxVector = vectors[next++];
-          return vector && ctxVector ? { ...ch, vector, ctxVector } : { ...ch, vector: null, ctxVector: null };
-        }));
+        const chunks = splits.map(split => split && vectors && split.map(ch => ({ ...ch, vector: vectors[next++] || null })));
         process.send({ type: 'chunks', id: msg.id, chunks });
         return;
       }
@@ -318,9 +318,8 @@ function embedText(text) {
   return request('embed', text);
 }
 
-// Chunks a whole doc and embeds every chunk twice: its text alone (vector) and
-// with the doc path and heading breadcrumb in front (ctxVector). Resolves
-// [{ headingPath, startLine, text, vector, ctxVector }] (both null for a chunk that
+// Chunks a whole doc and embeds every chunk's text. Resolves
+// [{ headingPath, startLine, text, vector }] (vector null for a chunk that
 // failed on its own), or null when the embedder is unavailable.
 async function embedDocChunks(text, docPath) {
   const res = await embedDocsChunks([{ path: docPath, text }]);

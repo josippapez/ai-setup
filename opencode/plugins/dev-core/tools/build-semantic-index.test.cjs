@@ -11,7 +11,9 @@ const fs = require('node:fs');
 const { execFile } = require('node:child_process');
 const { createContext } = require('../lib/context.cjs');
 const { shutdown: shutdownEmbedder } = require('../lib/semantic-index.cjs');
-const { buildDocIndex, builtAtOtherHead, cancelTrailingBuilds } = require('./build-semantic-index.cjs');
+const { buildDocIndex, builtAtOtherHead, builtWithOtherIgnore, cancelTrailingBuilds } = require('./build-semantic-index.cjs');
+const { getDocFiles } = require('../lib/docs.cjs');
+const { readRecords } = require('../lib/doc-index.cjs');
 const shutdown = () => { cancelTrailingBuilds(); return shutdownEmbedder(); };
 const { skipWithoutRuntimeDeps } = require('../lib/test-runtime-deps.cjs');
 const skip = skipWithoutRuntimeDeps();
@@ -389,4 +391,82 @@ test('an index built on one commit reads as stale after a branch switch', { skip
   fs.writeFileSync(path.join(root, 'new.md'), '# New\nquantum zebra migration\n');
   git('add', '.'); git('commit', '-qm', 'b');
   assert.strictEqual(builtAtOtherHead(context), true);
+});
+
+test('an ignore-file edit marks the index stale until the next build', { skip }, async (t) => {
+  const root = makeRepo(2);
+  t.after(() => { fs.rmSync(root, { recursive: true, force: true }); shutdown(); });
+  const context = createContext(root);
+  await buildDocIndex(context, { force: true });
+  assert.strictEqual(builtWithOtherIgnore(context), false);
+  fs.rmSync(path.join(root, CONFIG_DIR, 'repo-docs', 'index-build.ignore'));
+  assert.strictEqual(builtWithOtherIgnore(context), false, 'an index from before this check, in a repo without an ignore file, is not stale');
+  fs.writeFileSync(path.join(root, CONFIG_DIR, 'repo-docs-ignore'), 'doc1.md\n');
+  assert.strictEqual(builtWithOtherIgnore(context), true);
+  await buildDocIndex(context, { force: true });
+  assert.strictEqual(builtWithOtherIgnore(context), false);
+});
+
+test('an ignore edit during a build restarts it instead of embedding the newly ignored doc', { skip }, async (t) => {
+  const root = makeRepo(33); // two embed rounds
+  t.after(() => { fs.rmSync(root, { recursive: true, force: true }); shutdown(); });
+  const context = createContext(root);
+  const dir = path.join(root, CONFIG_DIR, 'repo-docs');
+  // Round two holds only the last doc in build order; the edit as round one starts ignores it.
+  const last = path.basename(getDocFiles(context).at(-1));
+  const progress = path.join(dir, 'index-build.progress');
+  const realWrite = fs.writeFileSync.bind(fs);
+  let edited = false;
+  t.mock.method(fs, 'writeFileSync', (file, ...rest) => {
+    if (file === progress && !edited) { edited = true; realWrite(path.join(root, CONFIG_DIR, 'repo-docs-ignore'), `${last}\n`); }
+    return realWrite(file, ...rest);
+  });
+  const res = await buildDocIndex(context, { force: true });
+  t.mock.restoreAll();
+  assert.strictEqual(res.updated, 0, 'the restarted build takes round one from the checkpoint and has nothing left to embed');
+  assert.strictEqual(res.unchanged, 32);
+  const paths = (await readRecords(path.join(dir, 'repo-docs-index.json'))).map(r => r.path);
+  assert.ok(!paths.includes(last), `${last} was ignored mid-build but still indexed`);
+  assert.strictEqual(builtWithOtherIgnore(context), false);
+});
+
+test('a build stores one vector per chunk and reuses a version 8 index without re-embedding', { skip }, async (t) => {
+  const root = makeRepo(2);
+  t.after(() => { fs.rmSync(root, { recursive: true, force: true }); shutdown(); });
+  const context = createContext(root);
+  await buildDocIndex(context, { force: true });
+  const dir = path.join(root, CONFIG_DIR, 'repo-docs');
+  const file = path.join(dir, 'repo-docs-index.json');
+  assert.ok(!fs.readFileSync(file, 'utf8').includes('ctxEmbedding'), 'a fresh build embeds each chunk once');
+
+  // Rewrite it the way a version 8 build left it: a second, context-prefixed vector per chunk.
+  const lines = fs.readFileSync(file, 'utf8').trim().split('\n').map(line => {
+    const rec = JSON.parse(line);
+    return JSON.stringify({ ...rec, ctxEmbedding: rec.embedding });
+  });
+  fs.writeFileSync(file, lines.join('\n') + '\n');
+  const meta = path.join(dir, 'repo-docs-index.meta.json');
+  fs.writeFileSync(meta, JSON.stringify({ ...JSON.parse(fs.readFileSync(meta, 'utf8')), schemaVersion: 8 }));
+
+  const second = await buildDocIndex(context, { force: true });
+  assert.strictEqual(second.updated, 0, 'version 8 vectors are reused, not re-embedded');
+  assert.strictEqual(second.unchanged, 2);
+  assert.ok(!fs.readFileSync(file, 'utf8').includes('ctxEmbedding'), 'the second vector is dropped on rewrite');
+});
+
+test('a checkpoint left by a build before the schema bump is reused, then removed', { skip }, async (t) => {
+  const root = makeRepo(3);
+  t.after(() => { fs.rmSync(root, { recursive: true, force: true }); shutdown(); });
+  const context = createContext(root);
+  await buildDocIndex(context, { force: true });
+  // Leave only what an interrupted version 8 build left behind: its checkpoint, no finished index.
+  const dir = path.join(root, CONFIG_DIR, 'repo-docs');
+  const old = path.join(dir, 'repo-docs-index.checkpoint-v8.json');
+  fs.renameSync(path.join(dir, 'repo-docs-index.json'), old);
+  fs.rmSync(path.join(dir, 'repo-docs-index.meta.json'));
+
+  const second = await buildDocIndex(context, { force: true });
+  assert.strictEqual(second.updated, 0, 'the old checkpoint\'s vectors are reused, not re-embedded');
+  assert.strictEqual(second.unchanged, 3);
+  assert.ok(!fs.existsSync(old), 'the finished build removes the old checkpoint');
 });

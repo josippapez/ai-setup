@@ -21,9 +21,7 @@ function createIndex(o) {
   return o.create({
     // mtime powers the incremental cache in build-semantic-index.cjs (not returned
     // by hybridSearch — callers don't need it).
-    // embedding is the chunk text alone; ctxEmbedding adds the doc path and heading
-    // breadcrumb, so a chunk also matches questions about what its doc is for.
-    schema: { path: 'string', heading: 'string', content: 'string', startLine: 'number', mtime: 'number', embedding: `vector[${EMBED_DIM}]`, ctxEmbedding: `vector[${EMBED_DIM}]` },
+    schema: { path: 'string', heading: 'string', content: 'string', startLine: 'number', mtime: 'number', embedding: `vector[${EMBED_DIM}]` },
   });
 }
 
@@ -49,7 +47,7 @@ function hybridSearch(o, db, { term, vector, property = 'embedding', limit = 30 
   }));
 }
 
-// The index file holds the chunk records, one JSON line each, with both vectors as
+// The index file holds the chunk records, one JSON line each, with the vector as
 // base64 Float32. Orama's own JSON export wrote every float as text plus its search
 // trees: a 4 MB doc set became a 697 MB file, past the ~512 MB string Node can read
 // back, so every load failed and every build re-embedded everything. Lines are read
@@ -72,8 +70,8 @@ function saveRecords(records, filePath) {
   const { O_WRONLY, O_CREAT, O_TRUNC, O_NOFOLLOW } = fs.constants;
   const fd = fs.openSync(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0o644);
   try {
-    for (const { embedding, ctxEmbedding, ...rest } of records) {
-      fs.writeSync(fd, `${JSON.stringify({ ...rest, embedding: packVector(embedding), ctxEmbedding: packVector(ctxEmbedding) })}\n`);
+    for (const { embedding, ...rest } of records) {
+      fs.writeSync(fd, `${JSON.stringify({ ...rest, embedding: packVector(embedding) })}\n`);
     }
   } finally {
     fs.closeSync(fd);
@@ -91,7 +89,9 @@ async function readRecords(filePath) {
     for await (const line of readline.createInterface({ input: fs.createReadStream(filePath), crlfDelay: Infinity })) {
       if (!line) continue;
       const rec = JSON.parse(line);
-      records.push({ ...rec, embedding: unpackVector(rec.embedding), ctxEmbedding: unpackVector(rec.ctxEmbedding) });
+      // Indexes before schema 10 also hold a context-prefixed vector; search no longer uses it.
+      delete rec.ctxEmbedding;
+      records.push({ ...rec, embedding: unpackVector(rec.embedding) });
     }
   } catch {
     return null;

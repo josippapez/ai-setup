@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { loadIndex, hybridSearch } = require('./doc-index.cjs');
 const { waitUntilReady, embedderStatus, embedQuery } = require('./semantic-index.cjs');
 const { rerank } = require('./reranker.cjs');
-const { indexPath, buildDocIndex, builtAtOtherHead, buildProgress } = require('../tools/build-semantic-index.cjs');
+const { indexPath, buildDocIndex, builtAtOtherHead, builtWithOtherIgnore, buildProgress } = require('../tools/build-semantic-index.cjs');
 const { REINDEX_COMMAND } = require('./platform.cjs');
 
 // Chunk hits per vector search: deep enough that both file rankings reach well
@@ -60,33 +60,30 @@ function fuseRankings(lists) {
   return [...fused.values()].sort((a, b) => b.score - a.score).map(x => x.hit);
 }
 
-// Ranking core for find_docs. Plain chunk vectors match what a section says;
-// context vectors (doc path and heading breadcrumb prepended) match what its doc
-// is for. Their hybrid rankings are fused, then a cross-encoder votes on the top
-// candidates as a third ranking. On a 40-query labelled eval each of these moved
-// paraphrased questions up without moving any query down.
+// Ranking core for find_docs. A hybrid search ranks files by their best chunk, then a
+// cross-encoder votes on the top candidates as a second ranking. A second vector per
+// chunk, with the doc path and heading in front, was dropped: on the ranking eval it
+// left hit@1 and hit@3 unchanged and moved MRR 0.02 either way, at twice the embedding cost.
 // Resolves null when semantic search is unavailable (model not ready, no index
 // yet), so the caller can fall back to keyword search; [] means no match.
 async function rankDocs(context, { query, limit = 12, threshold = 0, rerank: withRerank = true } = {}) {
   const q = String(query || '').trim();
   if (!q) return [];
   if (!(await waitUntilReady(QUERY_WAIT_MS))) return null;
-  // Rebuilt incrementally, so only docs the checkout changed are re-embedded.
-  if (builtAtOtherHead(context)) await buildDocIndex(context, { force: true });
+  // Rebuilt incrementally, so only docs the checkout or ignore edit changed are re-embedded.
+  if (builtAtOtherHead(context) || builtWithOtherIgnore(context)) await buildDocIndex(context, { force: true });
   const db = await getCachedDb(indexPath(context));
   if (!db) return null;
   const vector = await embedQuery(q);
   if (!vector) return null;
 
-  const ranked = async property => bestPerFile(await hybridSearch(db, { term: q, vector, property, limit: CAND }), threshold);
-  const plain = await ranked('embedding');
-  const withContext = await ranked('ctxEmbedding');
-  let files = fuseRankings([plain, withContext]);
+  const plain = bestPerFile(await hybridSearch(db, { term: q, vector, limit: CAND }), threshold);
+  let files = plain;
   if (withRerank && files.length > 1) {
     const top = files.slice(0, RERANK_TOP);
     const order = await rerank(q, top.map(h => ({ text: h.content })));
     const inTop = new Set(top.map(h => h.path));
-    const voted = fuseRankings([plain, withContext, order.map(i => top[i])]).filter(h => inTop.has(h.path));
+    const voted = fuseRankings([plain, order.map(i => top[i])]).filter(h => inTop.has(h.path));
     files = [...voted, ...files.slice(RERANK_TOP)];
   }
   return files.slice(0, limit);

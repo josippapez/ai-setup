@@ -13,6 +13,6 @@ Do exactly these steps:
 3. If `$ARGUMENTS` contains paths or globs, use those. Otherwise use the native `question` tool to ask what to exclude and whether to add to or replace the current list. Suggest only visible generated, fixture, vendor, or report paths and never exclude an unconfirmed path.
 4. Write one pattern per line; `#` comments are allowed, `*` matches within a path segment, and `**` matches across segments.
 5. Show the final contents and confirm them with the user.
-6. Explain that the next index build applies the exclusions and offer `/reindex` now.
+6. Explain that no reindex is needed: the next `repo-docs_find_docs` call, or the next session, rebuilds the index without the excluded files, and a build already running restarts on the new list.
 
 Keep the file minimal and reflect only confirmed exclusions.

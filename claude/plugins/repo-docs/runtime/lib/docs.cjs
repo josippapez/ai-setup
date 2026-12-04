@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { relativePath, walkDirectory } = require('./fs-utils.cjs');
@@ -58,4 +59,11 @@ function getDocFiles(context) {
   return Array.from(new Set(files));
 }
 
-module.exports = { getDocFiles, DEFAULT_IGNORES };
+// What the ignore file holds, so a build can tell when it changed; '' when there is none.
+function ignoreFileHash(root) {
+  try {
+    return crypto.createHash('sha256').update(fs.readFileSync(path.join(root, IGNORE_FILE))).digest('hex');
+  } catch { return ''; }
+}
+
+module.exports = { getDocFiles, ignoreFileHash, DEFAULT_IGNORES };
