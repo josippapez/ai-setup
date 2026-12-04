@@ -17,7 +17,7 @@ Do exactly these steps, then stop:
    - Otherwise **ask the user** which folders/files/globs to exclude, and whether to **add to** or **replace** the existing list. Offer likely candidates you can actually see in this repo (e.g. large auto-generated report directories, test fixtures, vendored/mirror docs) — but never exclude anything the user didn't confirm.
 4. Write/update `<root>/.claude/repo-docs-ignore` in gitignore-lite format: one pattern per line, `#` comments allowed. A bare name (e.g. `evidence`) excludes that subtree at any depth; `*` matches within a path segment, `**` across segments.
 5. Show the final file contents and confirm with the user.
-6. Note that excludes take effect on the next index build, and offer to run `/reindex` now. If the user agrees, invoke it.
+6. Note that no reindex is needed: the next `find_docs` call, or the next session, rebuilds the index without the excluded files, and a build already running restarts on the new list.
 
 Arguments (paths/globs to exclude, optional): $ARGUMENTS
 

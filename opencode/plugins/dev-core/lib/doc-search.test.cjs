@@ -132,3 +132,20 @@ test('rankDocs resolves null when no index exists, so find_docs can fall back', 
   assert.strictEqual(await rankDocs({ root, maxFileSizeBytes: 1e6 }, { query: 'anything', rerank: false }), null);
   assert.deepStrictEqual(await rankDocs({ root, maxFileSizeBytes: 1e6 }, { query: '   ' }), []);
 });
+
+test('rankDocs drops docs an ignore-file edit excludes, without a manual reindex', { skip }, async (t) => {
+  const { buildDocIndex, cancelTrailingBuilds } = require('../tools/build-semantic-index.cjs');
+  const { createContext } = require('./context.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'docsearch-ignore-'));
+  t.after(() => { cancelTrailingBuilds(); shutdown(); fs.rmSync(root, { recursive: true, force: true }); });
+  for (const [rel, text] of [['docs/widgets.md', '# Widgets\nWidget configuration lives in widgets.yaml.\n'], ['work-items/1.md', '# Widget bug\nWidget configuration fails on save.\n']]) {
+    fs.mkdirSync(path.join(root, path.dirname(rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  }
+  const context = createContext(root);
+  await buildDocIndex(context, { force: true });
+  const paths = async () => (await rankDocs(context, { query: 'widget configuration', rerank: false })).map(h => h.path).sort();
+  assert.deepStrictEqual(await paths(), ['docs/widgets.md', 'work-items/1.md']);
+  fs.writeFileSync(path.join(root, CONFIG_DIR, 'repo-docs-ignore'), 'work-items\n');
+  assert.deepStrictEqual(await paths(), ['docs/widgets.md']);
+});

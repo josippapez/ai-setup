@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { loadIndex, hybridSearch } = require('./doc-index.cjs');
 const { waitUntilReady, embedderStatus, embedQuery } = require('./semantic-index.cjs');
 const { rerank } = require('./reranker.cjs');
-const { indexPath, buildDocIndex, builtAtOtherHead, buildProgress } = require('../tools/build-semantic-index.cjs');
+const { indexPath, buildDocIndex, builtAtOtherHead, builtWithOtherIgnore, buildProgress } = require('../tools/build-semantic-index.cjs');
 const { REINDEX_COMMAND } = require('./platform.cjs');
 
 // Chunk hits per vector search: deep enough that both file rankings reach well
@@ -71,8 +71,8 @@ async function rankDocs(context, { query, limit = 12, threshold = 0, rerank: wit
   const q = String(query || '').trim();
   if (!q) return [];
   if (!(await waitUntilReady(QUERY_WAIT_MS))) return null;
-  // Rebuilt incrementally, so only docs the checkout changed are re-embedded.
-  if (builtAtOtherHead(context)) await buildDocIndex(context, { force: true });
+  // Rebuilt incrementally, so only docs the checkout or ignore edit changed are re-embedded.
+  if (builtAtOtherHead(context) || builtWithOtherIgnore(context)) await buildDocIndex(context, { force: true });
   const db = await getCachedDb(indexPath(context));
   if (!db) return null;
   const vector = await embedQuery(q);
