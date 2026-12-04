@@ -16,7 +16,7 @@ sem.waitUntilReady = async () => true;
 sem.isReady = () => true;
 sem.embedDocsChunks = async (docs) => {
   embedCalls += 1;
-  return docs.map(d => [{ headingPath: 'h', text: d.text, startLine: 1, vector: new Array(384).fill(0.1), ctxVector: new Array(384).fill(0.1) }]);
+  return docs.map(d => [{ headingPath: 'h', text: d.text, startLine: 1, vector: new Array(384).fill(0.1) }]);
 };
 
 const { createContext } = require('../lib/context.cjs');

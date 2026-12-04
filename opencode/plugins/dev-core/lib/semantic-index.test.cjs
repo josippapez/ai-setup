@@ -148,14 +148,13 @@ test('embedDocChunks sizes chunks by the model tokenizer and keeps the whole doc
   const dense = `# Dense\n${words.join(' ')}`;
   const chunks = await engine.embedDocChunks(dense, 'docs/dense.md');
   assert.ok(chunks.length > chunkMarkdown(dense).length, 'the token cap must cut windows shorter than characters alone would');
-  assert.ok(chunks.every(c => c.vector.length === 384 && c.ctxVector.length === 384), 'each chunk gets a plain and a context vector');
-  assert.notDeepStrictEqual(chunks[0].vector, chunks[0].ctxVector, 'the context vector embeds the doc path and breadcrumb too');
+  assert.ok(chunks.every(c => c.vector.length === 384 && !('ctxVector' in c)), 'each chunk gets one vector, of its text');
   const seen = new Set(chunks.flatMap(c => c.text.split(/\s+/)));
   assert.ok(words.every(w => seen.has(w)), 'every word is in some chunk');
 
   const prose = `# Prose\n${'The build pipeline publishes images nightly. '.repeat(60)}`;
   const proseChunks = await engine.embedDocChunks(prose, 'docs/prose.md');
-  assert.deepStrictEqual(proseChunks.map(({ vector, ctxVector, ...rest }) => rest), chunkMarkdown(prose));
+  assert.deepStrictEqual(proseChunks.map(({ vector, ...rest }) => rest), chunkMarkdown(prose));
 });
 
 // A loaded embedder held 300 MB to 1.4 GB for the rest of a session. After

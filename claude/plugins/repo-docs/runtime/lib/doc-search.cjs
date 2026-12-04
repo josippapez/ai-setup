@@ -64,11 +64,10 @@ function fuseRankings(lists) {
   return [...fused.values()].sort((a, b) => b.score - a.score).map(x => x.hit);
 }
 
-// Ranking core for find_docs. Plain chunk vectors match what a section says;
-// context vectors (doc path and heading breadcrumb prepended) match what its doc
-// is for. Their hybrid rankings are fused, then a cross-encoder votes on the top
-// candidates as a third ranking. On a 40-query labelled eval each of these moved
-// paraphrased questions up without moving any query down.
+// Ranking core for find_docs. A hybrid search ranks files by their best chunk, then a
+// cross-encoder votes on the top candidates as a second ranking. A second vector per
+// chunk, with the doc path and heading in front, was dropped: on the ranking eval it
+// left hit@1 and hit@3 unchanged and moved MRR 0.02 either way, at twice the embedding cost.
 // Resolves null when semantic search is unavailable (model not ready, no index
 // yet), so the caller can fall back to keyword search; [] means no match.
 async function rankDocs(context, { query, limit = 12, threshold = 0, rerank: withRerank = true, withSignals = false } = {}) {
@@ -82,10 +81,8 @@ async function rankDocs(context, { query, limit = 12, threshold = 0, rerank: wit
   const vector = await embedQuery(q);
   if (!vector) return null;
 
-  const ranked = async property => bestPerFile(await hybridSearch(db, { term: q, vector, property, limit: CAND }), threshold);
-  const plain = await ranked('embedding');
-  const withContext = await ranked('ctxEmbedding');
-  let files = fuseRankings([plain, withContext]);
+  const plain = bestPerFile(await hybridSearch(db, { term: q, vector, limit: CAND }), threshold);
+  let files = plain;
   const signals = { rerank: null };
   if (withSignals) Object.assign(signals, { cosine: await topCosine(db, { vector }), hybrid: plain[0]?.score });
   if (withRerank && files.length > 1) {
@@ -96,7 +93,7 @@ async function rankDocs(context, { query, limit = 12, threshold = 0, rerank: wit
       if (signals.rerank < RERANK_FLOOR) return Object.assign([], { signals });
     }
     const inTop = new Set(top.map(h => h.path));
-    const voted = fuseRankings([plain, withContext, order.map(i => top[i])]).filter(h => inTop.has(h.path));
+    const voted = fuseRankings([plain, order.map(i => top[i])]).filter(h => inTop.has(h.path));
     files = [...voted, ...files.slice(RERANK_TOP)];
   }
   const out = files.slice(0, limit);

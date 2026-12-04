@@ -429,3 +429,44 @@ test('an ignore edit during a build restarts it instead of embedding the newly i
   assert.ok(!paths.includes(last), `${last} was ignored mid-build but still indexed`);
   assert.strictEqual(builtWithOtherIgnore(context), false);
 });
+
+test('a build stores one vector per chunk and reuses a version 8 index without re-embedding', { skip }, async (t) => {
+  const root = makeRepo(2);
+  t.after(() => { fs.rmSync(root, { recursive: true, force: true }); shutdown(); });
+  const context = createContext(root);
+  await buildDocIndex(context, { force: true });
+  const dir = path.join(root, CONFIG_DIR, 'repo-docs');
+  const file = path.join(dir, 'repo-docs-index.json');
+  assert.ok(!fs.readFileSync(file, 'utf8').includes('ctxEmbedding'), 'a fresh build embeds each chunk once');
+
+  // Rewrite it the way a version 8 build left it: a second, context-prefixed vector per chunk.
+  const lines = fs.readFileSync(file, 'utf8').trim().split('\n').map(line => {
+    const rec = JSON.parse(line);
+    return JSON.stringify({ ...rec, ctxEmbedding: rec.embedding });
+  });
+  fs.writeFileSync(file, lines.join('\n') + '\n');
+  const meta = path.join(dir, 'repo-docs-index.meta.json');
+  fs.writeFileSync(meta, JSON.stringify({ ...JSON.parse(fs.readFileSync(meta, 'utf8')), schemaVersion: 8 }));
+
+  const second = await buildDocIndex(context, { force: true });
+  assert.strictEqual(second.updated, 0, 'version 8 vectors are reused, not re-embedded');
+  assert.strictEqual(second.unchanged, 2);
+  assert.ok(!fs.readFileSync(file, 'utf8').includes('ctxEmbedding'), 'the second vector is dropped on rewrite');
+});
+
+test('a checkpoint left by a build before the schema bump is reused, then removed', { skip }, async (t) => {
+  const root = makeRepo(3);
+  t.after(() => { fs.rmSync(root, { recursive: true, force: true }); shutdown(); });
+  const context = createContext(root);
+  await buildDocIndex(context, { force: true });
+  // Leave only what an interrupted version 8 build left behind: its checkpoint, no finished index.
+  const dir = path.join(root, CONFIG_DIR, 'repo-docs');
+  const old = path.join(dir, 'repo-docs-index.checkpoint-v8.json');
+  fs.renameSync(path.join(dir, 'repo-docs-index.json'), old);
+  fs.rmSync(path.join(dir, 'repo-docs-index.meta.json'));
+
+  const second = await buildDocIndex(context, { force: true });
+  assert.strictEqual(second.updated, 0, 'the old checkpoint\'s vectors are reused, not re-embedded');
+  assert.strictEqual(second.unchanged, 3);
+  assert.ok(!fs.existsSync(old), 'the finished build removes the old checkpoint');
+});

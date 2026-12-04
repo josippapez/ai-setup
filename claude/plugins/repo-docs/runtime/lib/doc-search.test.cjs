@@ -37,7 +37,7 @@ async function makeIndex(docs) {
   fs.mkdirSync(path.join(root, CONFIG_DIR, 'repo-docs'), { recursive: true });
   const records = [];
   for (const d of docs) {
-    records.push({ ...d, startLine: 1, mtime: 1, embedding: await embedDocument(d.content), ctxEmbedding: await embedDocument(`${d.path} › ${d.heading}\n${d.content}`) });
+    records.push({ ...d, startLine: 1, mtime: 1, embedding: await embedDocument(d.content) });
   }
   await saveRecords(records, path.join(root, CONFIG_DIR, 'repo-docs', 'repo-docs-index.json'));
   return { root, maxFileSizeBytes: 1e6 };

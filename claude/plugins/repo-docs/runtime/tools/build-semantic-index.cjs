@@ -24,9 +24,11 @@ const MAX_FILE_BYTES = 1_000_000;
 // Bumped 7 -> 8 when records gained a content hash, so a checkout with new mtimes reuses unchanged chunks.
 // Bumped 8 -> 9 when vectors became int8. An 8 build reused "i8:" lines as Float32 and wrote
 // 97-number garbage vectors that no version could load; the bump makes it re-embed instead.
-const SCHEMA_VERSION = 9;
-// Version 8 indexes hold Float32 vectors that this version still reads, so they are reused.
-const REUSABLE_SCHEMA_VERSIONS = new Set([8, SCHEMA_VERSION]);
+// Bumped 9 -> 10 when each chunk kept one vector instead of two.
+const SCHEMA_VERSION = 10;
+// Version 8 indexes hold Float32 vectors that this version still reads, and 8 and 9 hold a
+// second vector per chunk that reading drops, so all three are reused.
+const REUSABLE_SCHEMA_VERSIONS = new Set([8, 9, SCHEMA_VERSION]);
 
 function indexPath(context) { return path.join(context.root, CONFIG_DIR, 'repo-docs', 'repo-docs-index.json'); }
 function metaPath(context) { return path.join(path.dirname(indexPath(context)), 'repo-docs-index.meta.json'); }
@@ -39,7 +41,9 @@ function progressPath(context) { return path.join(path.dirname(indexPath(context
 function ignoreStatePath(context) { return path.join(path.dirname(indexPath(context)), 'index-build.ignore'); }
 // A build saves what it has embedded here about once a minute, so one that stops partway
 // (its session closed) loses at most that much. Only builds read it; find_docs never sees a half-built index.
-function checkpointPath(context) { return path.join(path.dirname(indexPath(context)), `repo-docs-index.checkpoint-v${SCHEMA_VERSION}.json`); }
+function checkpointPath(context, version = SCHEMA_VERSION) { return path.join(path.dirname(indexPath(context)), `repo-docs-index.checkpoint-v${version}.json`); }
+// A build that stopped partway before a schema bump left its checkpoint under the old version.
+const reusableCheckpoints = context => [...REUSABLE_SCHEMA_VERSIONS].map(v => checkpointPath(context, v));
 const CHECKPOINT_MS = 60 * 1000;
 
 // A build that shows no sign of life for this long is treated as crashed or hung and
@@ -180,7 +184,7 @@ async function loadPriorCache(context) {
   let indexCurrent = false;
   try { indexCurrent = REUSABLE_SCHEMA_VERSIONS.has(JSON.parse(fs.readFileSync(metaPath(context), 'utf8')).schemaVersion); } catch {}
   // A checkpoint is newer than the index, so its groups replace the index's.
-  for (const file of [indexCurrent && indexPath(context), checkpointPath(context)]) {
+  for (const file of [indexCurrent && indexPath(context), ...reusableCheckpoints(context)]) {
     const records = file && await readRecords(file);
     if (!records) continue;
     const groups = new Map();
@@ -284,7 +288,7 @@ async function runBuild(context, ignore) {
       for (const ch of (results && results[k]) || []) {
         // A live worker skipping one bad chunk keeps today's behavior.
         if (!ch.vector) continue;
-        records.push({ path: doc.rel, heading: ch.headingPath, content: ch.text, startLine: ch.startLine, embedding: ch.vector, ctxEmbedding: ch.ctxVector, mtime: doc.mtime, hash: doc.hash });
+        records.push({ path: doc.rel, heading: ch.headingPath, content: ch.text, startLine: ch.startLine, embedding: ch.vector, mtime: doc.mtime, hash: doc.hash });
       }
       if (records.length) { slots[doc.i] = records; updated++; }
     });
@@ -304,7 +308,7 @@ async function runBuild(context, ignore) {
   // schemaVersion===current in meta is then guaranteed a complete matching index.
   await saveRecords(all, indexPath(context));
   writeFileNoFollow(metaPath(context), JSON.stringify({ model: MODEL_ID, dtype: MODEL_DTYPE, schemaVersion: SCHEMA_VERSION }));
-  fs.rmSync(checkpointPath(context), { force: true });
+  for (const file of reusableCheckpoints(context)) fs.rmSync(file, { force: true });
   return { updated, unchanged, skipped, cache: indexPath(context) };
 }
 
