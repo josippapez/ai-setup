@@ -1,12 +1,12 @@
 ---
 name: concise-pr-comments
-description: 'Write short, human review comments for anything posted to other people: PR review comments and replies, PR descriptions, and Azure DevOps, GitHub, or Jira work-item and issue comments.'
-when_to_use: 'Triggers: "leave inline comments", "draft review comments", "post review comments", "reply on that thread", "comment on the ticket", "comment on the work item", "update the ADO comment", "make it short", "human like", "PR comments", "review this PR". Use whenever text is about to be posted where other people will read it, especially when the user asks for concise or human-sounding comments.'
+description: 'Write short, human comments and messages for anything posted to other people: PR review comments and replies, PR descriptions, Azure DevOps, GitHub, or Jira work-item and issue comments, and Teams or Slack messages drafted for the user to send.'
+when_to_use: 'Triggers: "leave inline comments", "draft review comments", "post review comments", "reply on that thread", "comment on the ticket", "comment on the work item", "update the ADO comment", "make it short", "human like", "PR comments", "review this PR", "draft a reply to <name>", "reply to them", "rewrite it", "Teams message", "Slack message". Use whenever text is about to be posted or sent where other people will read it, especially when the user asks for concise or human-sounding comments.'
 ---
 
 # Concise PR Comments
 
-Use this skill when drafting or posting any comment that goes out to other people: PR review comments and replies, PR descriptions, and Azure DevOps / GitHub / Jira work-item and issue comments. The style below is distilled from the user's own review history, match it. What may appear in the comment at all is governed by the Outbound content section of the `concise-output` style.
+Use this skill when drafting or posting any comment that goes out to other people: PR review comments and replies, PR descriptions, Azure DevOps / GitHub / Jira work-item and issue comments, and Teams or Slack messages the user will send under their name. The style below is distilled from the user's own review history, match it. What may appear in the comment at all is governed by the Outbound content section of the `concise-output` style.
 
 ## Style
 
@@ -21,6 +21,7 @@ Write like a senior dev dropping a quick note for a teammate, not like an automa
 - When the author should make the call, end on a direct question: "Which is it?", "Was dropping the central registry deliberate?", "Do we add those checks or not?"
 - Evidence is `file.ts:123` and inline backticks. A fenced snippet only when the code itself is the argument.
 - Use a "nit:" prefix for minor or optional stuff so the author knows it's not a blocker.
+- Use the words the user already uses. Common dev terms ("sync", "update", "copy") beat idioms or plain-English stand-ins ("keep in step", "in lockstep"). Read the draft back as the user saying it to a colleague, and swap anything they wouldn't say.
 - No em dashes. Use a comma, a period, or just split the sentence.
 
 ## Cut the opener and the closer
