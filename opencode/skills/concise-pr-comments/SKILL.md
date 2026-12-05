@@ -1,11 +1,11 @@
 ---
 name: concise-pr-comments
-description: 'Write short, human comments and messages for anything posted to other people: PR review comments and replies, PR descriptions, Azure DevOps, GitHub, or Jira work-item and issue comments, and Teams or Slack messages drafted for the user to send. Use whenever text is about to be posted or sent where other people will read it, especially when the user asks for concise, to-the-point, human-like comments. Triggers include "leave inline comments", "draft review comments", "post review comments", "reply on that thread", "comment on the ticket", "comment on the work item", "update the ADO comment", "make it short", "human like", "PR comments", "draft a reply to <name>", "reply to them", "rewrite it", "Teams message", and "Slack message".'
+description: 'Write short, human comments and messages for anything posted to other people: PR review comments and replies, PR descriptions, Azure DevOps, GitHub, or Jira work-item and issue comments, replies to issue reporters, and Discord, Teams or Slack messages drafted for the user to send. Use before the first draft of any text that will be posted or sent where other people will read it, especially when the user asks for concise, to-the-point, human-like comments. Triggers include "leave inline comments", "draft review comments", "post review comments", "reply on that thread", "comment on the ticket", "comment on the work item", "update the ADO comment", "make it short", "human like", "PR comments", "draft a reply to <name>", "draft the reply", "reply to them", "reply on the issue", "post it", "rewrite it", "Discord message", "Teams message", and "Slack message".'
 ---
 
 # Concise PR Comments
 
-Use this skill when drafting or posting any comment that goes out to other people: PR review comments and replies, PR descriptions, Azure DevOps / GitHub / Jira work-item and issue comments, and Teams or Slack messages the user will send under their name. The style below is distilled from the user's own review history, match it. What may appear in the comment at all is governed by the `outbound-content` rule.
+Use this skill when drafting or posting any comment that goes out to other people: PR review comments and replies, PR descriptions, Azure DevOps / GitHub / Jira work-item and issue comments, and Discord, Teams or Slack messages the user will send under their name. Load it before the first draft, not only before posting: the draft shown for approval is the text that goes out. The style below is distilled from the user's own review history, match it. What may appear in the comment at all is governed by the `outbound-content` rule.
 
 ## Style
 
@@ -28,6 +28,7 @@ Write like a senior dev dropping a quick note for a teammate, not like an automa
 The comment is the finding and the ask. Nothing in front of it, nothing after it.
 
 - No agreement opener beyond two words. When the reviewer found a real problem, "Good catch." is all the acknowledgement it needs; "Makes sense", "Fair point", or restating what they said is not. Then go straight to the part they don't already know.
+- No thanks or praise opener in replies on issues or in chat. "Thanks, that settles it", "Nice find, and thanks for the measurements" and "Great, thanks for testing" all go. Start with the answer or the ask. "Good catch." is only for a reviewer who found a problem in your code.
 - No preamble. "Heads up", "One thing worth a look before it ships", "Quick note on this".
 - No trailing hedge. "Not a blocker if you've already ruled it out", "up to you", "either way works". `nit:` at the front already marks a comment optional, and anything stronger than a nit should not be walked back at the end.
 - No selling the suggestion after you have made it. Once you have said what to do, drop the sentence about how much better things would be. The author can see that.

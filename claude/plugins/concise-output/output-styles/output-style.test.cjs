@@ -70,6 +70,15 @@ test('the digest stays small enough to repeat every message', () => {
   assert.ok(digest.length < 1100, `digest is ${digest.length} chars; keep it under 1100`);
 });
 
+test('outbound drafting is sent to concise-pr-comments every prompt', () => {
+  // A #51 reply opened with "Thanks, that settles it" because the skill was never loaded
+  // while drafting (2026-12-05). The style and the per-prompt digest both name it.
+  const digest = fs.readFileSync(path.join(PLUGIN, 'rules-digest.md'), 'utf8');
+  assert.match(digest, /load the concise-pr-comments skill before drafting/);
+  assert.match(digest, /no thanks or praise/);
+  assert.match(fs.readFileSync(STYLE, 'utf8'), /Load the `concise-pr-comments` skill before the first draft/);
+});
+
 test('the digest reminder points at the style instead of replacing it', () => {
   const hook = path.join(PLUGIN, 'hooks', 'inject-rules-digest.cjs');
   const out = execFileSync('node', [hook], { encoding: 'utf8', env: { ...process.env, CLAUDE_PLUGIN_ROOT: PLUGIN } });

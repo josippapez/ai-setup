@@ -10,6 +10,8 @@ description: Anything posted, pushed, or sent on the user's behalf carries only 
 
 Scope: work-item and issue comments, PR descriptions and review comments, commit and tag messages, wiki and doc pages, chat and email sent for the user, and anything posted through a CLI, MCP, or API on their behalf. `concise-output` governs how long it is. This governs what is in it.
 
+Load the `concise-pr-comments` skill before the first draft of any of it, not only before posting. The draft shown for approval is the text that goes out.
+
 The reader is on the other side of the network and did not see your session. Your working context is not theirs, and it is not automatically publishable.
 
 ## Default out
