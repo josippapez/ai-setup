@@ -4,10 +4,13 @@
 // often as high and above (2.1% vs 1.0% of turns), and fixed themselves once pushed.
 const fs = require('node:fs');
 
+// "send the corrected answer" made about 27% of 409 rechecks restate the whole answer, and 13%
+// added "everything holds", so the wording asks for the changed sentences and silence otherwise.
 const NUDGE = 'Before you finish, recheck your whole answer as if the user replied "are you sure?". ' +
   'For every claim that no tool result from this turn backs, open the source now (the linked item or its comments, ' +
-  'the other repo, a real run of the path) and send the corrected answer. If every claim holds, end the turn with ' +
-  'no further text: no confirmation, no recap.';
+  'the other repo, a real run of the path). If a claim was wrong or unbacked, send only the correction: the ' +
+  'sentence or two that changed, not the rest of the answer again. If every claim holds, send no text at all: ' +
+  'no "it holds", no confirmation, no recap.';
 
 function toolCallsThisTurn(transcriptPath) {
   let lines;

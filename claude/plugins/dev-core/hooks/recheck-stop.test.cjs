@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { decide } = require('./recheck-stop.cjs');
+const { decide, NUDGE } = require('./recheck-stop.cjs');
 
 function transcript(records) {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'recheck-')), 't.jsonl');
@@ -50,4 +50,13 @@ test('the script prints the JSON on stdin input', () => {
     input: JSON.stringify({ effort: { level: 'medium' }, transcript_path: investigated }),
   }).toString();
   assert.equal(JSON.parse(out).hookSpecificOutput.hookEventName, 'Stop');
+});
+
+// In 409 real rechecks, about 27% restated the whole previous answer and 13% added "everything
+// holds". The nudge asks for the correction alone and no text when nothing changed.
+test('the recheck asks for only the correction, never the answer again', () => {
+  assert.match(NUDGE, /only the correction/);
+  assert.match(NUDGE, /not the rest of the answer again/);
+  assert.match(NUDGE, /send no text at all/);
+  assert.doesNotMatch(NUDGE, /send the corrected answer/);
 });
