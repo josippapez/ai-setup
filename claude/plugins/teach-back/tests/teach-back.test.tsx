@@ -22,12 +22,17 @@ const LESSON = {
   questions: [CHOICE, EXPLAIN],
 }
 
+let registered: { isDeferred?: boolean } | undefined
+
 function engine(on: On) {
   mock.store(on)
   const clock = mock.clock(on, { now: Date.parse('2026-11-24T10:00:00Z') })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.root', () => ({ value: '/x/ai-setup' }))
-  on('tool.register', () => ({ value: { tool: TOOL } }))
+  on('tool.register', (_, e) => {
+    registered = e
+    return { value: { tool: TOOL } }
+  })
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
 
@@ -72,6 +77,13 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await ui.unmount()
   })
 }
+
+test('the lesson tool waits behind ToolSearch until a lesson is asked for', async ($, on) => {
+  engine(on)
+  await start($)
+
+  expect(registered?.isDeferred).toBe(true)
+})
 
 test('with no grade from the model, the person marks the answer themselves', async ($, on) => {
   engine(on)

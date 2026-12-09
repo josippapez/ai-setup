@@ -451,7 +451,8 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.tool.register({
       name: 'lesson',
-      isDeferred: false,
+      // Behind ToolSearch: lessons start only when the person asks, about twice a month.
+      isDeferred: true,
       inputSchema: SCHEMA,
       description:
         'Shows the person an interactive lesson and quiz on work done in this session, in the Teach-back pane: ' +
