@@ -43,14 +43,6 @@ return a hundred times more output than `rg`.
 
 - From Bash, write `rg`, never `grep -r`. The Grep tool is the same ripgrep and is equally fine.
 - If you must use `grep -r`, scope it to a path or pass `--exclude-dir=repo-docs`.
-- To find code by its shape rather than its text (every call to a function, a JSX prop, an import),
-  write `ast-grep run -p '<code pattern>' -l <lang> <path>`, e.g.
-  `ast-grep run -p 'useQuery($A, $B)' -l tsx src`. It is rewritten to `rtk ast-grep`. Write
-  `ast-grep`, not `sg`, which is a different program on Linux.
-- ast-grep prints each whole matched node, so a match on `useEffect(...)` brings its full body. To
-  list where something is, ask for locations only:
-  `ast-grep run -p '<pattern>' -l tsx <path> --json=stream | jq -r '"\(.file):\(.range.start.line+1)"'`.
-  `-l` covers one language: `.ts` and `.tsx` files need one run each (`-l ts`, `-l tsx`).
 
 ## Escape Hatches
 
