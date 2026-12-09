@@ -57,3 +57,27 @@ test('the Bash triggers fire on real command shapes', () => {
     assert.equal(fires(card, cmd), want, `${card} should ${want ? 'fire' : 'skip'} on: ${cmd}`);
   }
 });
+
+// 37 of 209 writing-code cards in main sessions since 2026-11-30 fired on writes that only
+// touched the session scratchpad or a temp folder. Replayed against these triggers, all 37
+// skip and all 102 that touched project files still fire.
+test('writing-code skips temp and scratchpad files', () => {
+  const firesFor = (tool, subject) =>
+    triggers.some((t) => t.card === 'writing-code' && t.tools.includes(tool) &&
+      (!t.fire || new RegExp(t.fire).test(subject)) && !(t.skip && new RegExp(t.skip).test(subject)));
+  const S = '/private/tmp/claude-501/-Users-me-repo/0d1e/scratchpad';
+  const cases = [
+    ['Bash', `cat > ${S}/scripts/usage.py <<'PY'`, false],
+    ['Bash', 'cat > /private/tmp/out.json <<EOF', false],
+    ['Bash', 'echo x > tmp/bench/run.sh', false],
+    ['Bash', "cat >> src/math.js <<'EOF'", true],
+    ['Write', `${S}/notes.md`, false],
+    ['Write', '/var/folders/ab/xyz/T/probe.ts', false],
+    ['Edit', '/Users/me/repo/tmp/bench/prompts.txt', false],
+    ['Edit', '/Users/me/repo/src/app.ts', true],
+    ['Write', '/Users/me/repo/src/tmpl/view.ts', true],
+  ];
+  for (const [tool, subject, want] of cases) {
+    assert.equal(firesFor(tool, subject), want, `${tool} should ${want ? 'fire' : 'skip'} on: ${subject}`);
+  }
+});

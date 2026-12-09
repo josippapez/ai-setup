@@ -5,7 +5,8 @@
       "Edit",
       "Write",
       "NotebookEdit"
-    ]
+    ],
+    "skip": "(^|/)(tmp|scratchpad)/|^/var/folders/"
   },
   {
     "card": "reading-libraries",
@@ -22,7 +23,7 @@
     "tools": [
       "Bash"
     ],
-    "fire": "(^|[\\s;&|])(sed\\s+-i|tee)\\b|>>?\\s*(?!/dev/|/tmp/)[^\\s&|>]+\\.[A-Za-z0-9]{1,6}(\\s|$)"
+    "fire": "(^|[\\s;&|])(sed\\s+-i|tee)\\b|>>?\\s*(?!/dev/|/var/folders/|(?:[^\\s&|>]*/)?(?:tmp|scratchpad)/)[^\\s&|>]+\\.[A-Za-z0-9]{1,6}(\\s|$)"
   },
   {
     "card": "reading-libraries",
