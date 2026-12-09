@@ -26,5 +26,3 @@ description: Simplicity, surgical scope, root cause, and the properties a hunk n
 A deliberate simplification carries a `debt:` comment naming the ceiling and the upgrade path, for example `// debt: O(n^2) scan - fine under ~1k rows; add an index if it grows`.
 
 **Guardrail:** never simplify away security, input validation at trust boundaries, error handling that prevents data loss, accessibility, or explicitly requested behavior.
-
-Every hunk still has to clear Gate 2: name the observed case, or delete it.
