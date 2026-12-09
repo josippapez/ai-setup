@@ -1,6 +1,6 @@
 # RTK - Rust Token Killer
 
-Verified against rtk 1.2.0.
+Verified against rtk 1.3.0.
 
 ## Hook-Based Usage
 
