@@ -7,7 +7,6 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const HOOK = path.join(__dirname, 'link-rules.cjs');
-const DIGEST_HOOK = path.join(__dirname, 'inject-rules-digest.cjs');
 
 function pluginRoot(rules, name) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'link-rules-'));
@@ -269,32 +268,11 @@ test('the shipped rules publish as-is and fit the registered shard slots', () =>
   assert.deepStrictEqual(fs.readdirSync(path.join(fx.home, '.claude', 'rules', 'dev-core')).sort(), shipped);
 });
 
-test('digest points at the published rules instead of replacing them', () => {
-  const root = pluginRoot({ 'a.md': 'x' });
-  fs.writeFileSync(path.join(root, 'rules-digest.md'), 'Lead with the result.');
-  const out = execFileSync('node', [DIGEST_HOOK], {
-    env: { ...process.env, CLAUDE_PLUGIN_ROOT: root },
-    input: JSON.stringify({ prompt: 'hi', cwd: root }),
-    encoding: 'utf8',
-  });
-  const ctx = JSON.parse(out).hookSpecificOutput.additionalContext;
-  assert.match(ctx, /^\[rules-reminder\]/);
-  assert.match(ctx, /load from ~\/\.claude\/rules\//);
-  assert.match(ctx, /not a replacement or a relaxation/);
-  assert.match(ctx, /Lead with the result\./);
-});
-
-test('digest hook is silent when the digest file is absent', () => {
-  const root = pluginRoot({ 'a.md': 'x' });
-  const out = execFileSync('node', [DIGEST_HOOK], {
-    env: { ...process.env, CLAUDE_PLUGIN_ROOT: root },
-    input: JSON.stringify({ prompt: 'hi', cwd: root }),
-    encoding: 'utf8',
-  });
-  assert.strictEqual(out.trim(), '');
-});
-
-test('the shipped digest stays small enough to repeat every message', () => {
-  const digest = fs.readFileSync(path.join(__dirname, '..', 'rules-digest.md'), 'utf8');
-  assert.ok(digest.length < 2000, `digest is ${digest.length} chars; keep it under 2000`);
+// A 39-prompt A/B on 2026-12-09 (Opus, medium effort) found no difference with the per-prompt
+// reminder: with and without it, the session looked up all 8 external-fact questions, early and
+// late. It cost ~1,300 chars on every prompt, so it was removed.
+test('dev-core adds nothing to each prompt', () => {
+  const hooks = JSON.parse(fs.readFileSync(path.join(__dirname, 'hooks.json'), 'utf8')).hooks;
+  assert.strictEqual(hooks.UserPromptSubmit, undefined);
+  assert.ok(!fs.existsSync(path.join(__dirname, '..', 'rules-digest.md')));
 });

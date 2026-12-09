@@ -45,7 +45,7 @@ re-asked verbatim): without the hook the re-asked answers grew past their origin
 four (median 510 chars against a 389 pre-boundary median); with it, three of four came back
 shorter and the median fell to 327. More copies of the rules is not what was missing, and
 re-injection already happens: dev-core's `SessionStart` hook re-fires on the compact source
-and both per-prompt digests keep firing. `PostCompact` is the wrong event here, since it
+and this plugin's per-prompt digest keeps firing. `PostCompact` is the wrong event here, since it
 carries no `additionalContext`.
 
 That is one run for it and one neutral. The 2026-09-22 2x2 (arms R/S/T/U, concise-output
@@ -61,10 +61,9 @@ There is no OpenCode mirror: this hangs off a Claude Code `SessionStart` source.
 
 `hooks/inject-rules-digest.cjs` restates `rules-digest.md` on every prompt, because the
 system prompt sits far from the current turn in a long session. It is self-contained: it
-reads the digest and prints a fixed reminder naming the output style. `dev-core` ships its
-own digest hook for its own rules; the two were one copy-identical file until 2026-09-22,
-when the shared branch that sniffed for `output-styles/` was dropped here. That branch
-could never run in this plugin, and it was where the wording had silently drifted stale.
+reads the digest and prints a fixed reminder naming the output style. `dev-core` had its
+own copy for its own rules until 0.26.0, when a 2026-12-09 A/B found it changed nothing and
+it was removed.
 
 This is the hook the 2026-09-22 2x2 vindicated. The style bans em dashes; without the
 digest the ban decays with session depth, and the decay is the whole effect:
