@@ -6,7 +6,7 @@
 // is being worked on by turn 40, and its pull fades. Measured over 42 turns: without
 // this reminder the style's em dash ban decays with depth (34 and 29 uses, most of
 // them after turn 20), with it 6 and 0. Sized so repeating it every message stays
-// affordable: the style is ~7,400 tokens, this reminder is ~1,280 chars (~320).
+// affordable: the style is ~13,600 chars, this reminder is ~1,440 chars (~360 tokens).
 //
 // It deliberately does NOT carry the rules themselves. It points at the copy
 // already in the system prompt so the digest reads as a reminder rather than a
