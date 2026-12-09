@@ -68,7 +68,7 @@ tier. Pick from this table:
 
 | Work | Dispatch |
 |---|---|
-| Implementing a feature, fix, refactor, plugin, or conversion, even across many files, once the approach is clear | `mid-tier-coder` (opus). **The default coder.** |
+| Implementing a feature, fix, refactor, plugin, or conversion, even across many files, once the approach is clear | `mid-tier-coder` (sonnet). **The default coder.** |
 | One file or a few explicit edits, renames, lint or type fixes, config tweaks, running tests | `low-tier-fast` (haiku) |
 | Batch extraction, summarising, classifying, or checking items against a stated rule | `general-purpose` with `model: "haiku"`, or `"sonnet"` when the judgement is subtle |
 | Read-only search across many files | `Explore` |
@@ -196,7 +196,7 @@ agent's frontmatter `model` is only a fallback default.
   safety-/security-critical.
 - `high-tier-coder` (opus) — only for the reasons in the tier table: open
   approach, security- or safety-critical, or a mid-tier retry.
-- `mid-tier-coder` (opus) — the default coder for any implementation work,
+- `mid-tier-coder` (sonnet) — the default coder for any implementation work,
   including multi-file features and refactors.
 - `low-tier-fast` (haiku) — small explicit edits, lint and type fixes, docs and
   config tweaks, test runs.
