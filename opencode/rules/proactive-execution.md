@@ -18,6 +18,8 @@ Once scope is confirmed, act. Do not stall in analysis or re-ask permission for 
 
 Whatever the user asked FOR — an answer, review findings, analysis, a comparison, a handoff — MUST be the **final plain text of the turn**.
 
+**A question sent while you work is answered now, not at the end.** When the user sends a message mid-turn and it asks something, your very next output is plain text answering it, before any further tool call. Answer from what you already know and say what is still unchecked. Then carry on with the task. The same goes for "answer first", "stop", or a change of direction: acknowledge it in text before the next tool call. The final-text rule above covers the turn's main deliverable, never a question asked along the way.
+
 A questions-tool widget visually supersedes the assistant text that precedes it, so content placed above a prompt in the same turn is effectively invisible and reads as "you never answered". When a turn carries a deliverable, deliver it in plain text and do not follow it with a question widget in that same turn. Use the questions tool when the question IS the turn's purpose: scope confirmation, choosing between approaches, blocked on input. Never deliver by reference ("see above", "as drafted"); if the user says they cannot see it, restate it **in full**.
 
 See also: `evidence-first` (the three gates), `external-facts` (fetch, do not recall).
