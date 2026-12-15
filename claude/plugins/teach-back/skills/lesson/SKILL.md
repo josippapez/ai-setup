@@ -1,6 +1,6 @@
 ---
 name: lesson
-description: Teach the person where things stand today, what has to change and the idea behind the change, not only the diff, as an interactive lesson and quiz in the Teach-back pane, so work they handed over (a ticket, a bug, an investigation, "just do it") doesn't leave them out of the loop. Works before any code is written and after. - Triggers: "teach me", "teach back", "teach it back", "quiz me", "test me on this", "what did you do and why", "help me understand what you changed", "teach me how this works now", "teach me what has to change", "I want to learn this change", "/teach-back", and the Teach-back "Teach me" button. Only when the person asks: never start a lesson on your own judgment. Use fundamentals:building-blocks instead for a plain text recap the person only wants to read.
+description: Teach the person where things stand today, what has to change and the idea behind the change, not only the diff, as an interactive lesson and quiz in the Teach-back pane, so work they handed over (a ticket, a bug, an investigation, "just do it") doesn't leave them out of the loop. Works before any code is written and after. - Triggers: "teach me", "teach back", "teach it back", "quiz me", "test me on this", "what did you do and why", "help me understand what you changed", "teach me how this works now", "teach me what has to change", "I want to learn this change", "/teach-back", and the Teach-back "Teach me" button. Only when the person asks: never start a lesson on your own judgment. Not for a rundown, a cheat sheet or reminders for a call or meeting, even when they say "teach me": write that as plain text, where they ask for it. Use fundamentals:building-blocks instead for a plain text recap the person only wants to read.
 ---
 
 # Teach-back
@@ -40,14 +40,16 @@ Each section is one thing the person needs to understand. Order them like this, 
 6. **Decided and still open.** What was decided and why, what is still open and who decides it, and after the work, the check that proves it and what is unverified. A `table`: `Question` and `Who decides`, or `Decision` and `Why`.
 7. **Take it with you.** The general lesson: the pattern, when to reach for it, and when not to. What the person should do the same way on the next task like this.
 
+When the task has two separate ideas, give each its own idea and steps, one after the other, so each idea sits next to its code.
+
 For each section:
 
 - `heading`: plain words, no jargon the person hasn't seen.
-- `body`: markdown, 350 characters at most. One lead sentence that says the point, then at most three bullets of about a dozen words. Bold the one or two words that matter. Explain each project name the first time. Never repeat in text what the visual already shows.
+- `body`: markdown, 350 characters at most. One lead sentence that says the point, then at most three bullets of about a dozen words. Bold the one or two words that matter. The first time a project name or a technical term the person may not know comes up (an entity, a projection, a migration), say what it is in a few plain words. Never repeat in text what the visual already shows.
 - `visual`: what the section shows instead of telling, see below.
-- `why`: why it is done this way, 260 characters at most. Name the alternative that lost and the reason it lost. Fill it on every section where a choice was made: it is the part a handed-over ticket loses.
+- `why`: why it is done this way, 260 characters at most. Name the alternative that lost and the reason it lost. When the choice came from the ticket or a teammate, say whose call it was. Fill it on every section where a choice was made: it is the part a handed-over ticket loses. When nothing else was considered, leave it out rather than invent a rival.
 - `files`: repo-relative paths, on the code sections and on the today sections that name where something lives.
-- `code`: the smallest snippet that shows the idea, 25 lines at most, only on code sections. A diff hunk with `isDiff: true` when the before and after matter.
+- `code`: the smallest snippet that shows the idea, 25 lines at most, only on code sections, or for the idea's few lines of pseudocode. A diff hunk with `isDiff: true` when the before and after matter.
 - Skip mechanics (renames, formatting, lockfiles, version bumps) unless they matter.
 
 ### Show it
@@ -74,7 +76,7 @@ The person learns from a picture faster than from a paragraph. Before you write 
 
 ## 3. Write the quiz: 4 to 7 questions
 
-Tie each question to the section it checks with `section` (0-based). At most a third of the questions ask where something is in the code. Ask at least one **Today** and one **Gap** question. Mix these kinds:
+Tie each question to the section it checks with `section` (0-based), and leave it out on a question that covers the whole lesson. At most a third of the questions ask where something is in the code. Ask at least one **Today** and one **Gap** question. Mix these kinds:
 
 - **Today** (`choice`): how it works now, or what already exists. "Which of these does the backend already check?"
 - **Gap** (`choice`): what is missing, only partly there, or risky in what exists. "Why can't an admin give out the new roles yet?"
