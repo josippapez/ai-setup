@@ -24,7 +24,7 @@ const SCHEMA = {
   properties: {
     title: { type: 'string', description: 'What the lesson is about, under 70 characters.' },
     ask: { type: 'string', description: 'What the person or the ticket asked for, in one line.' },
-    summary: { type: 'string', description: 'Two or three plain sentences for someone who was not there: the problem, the idea behind the solution, and the result.' },
+    summary: { type: 'string', description: 'Two or three plain sentences for someone who was not there: how it works today, what has to change, and the result or the plan.' },
     sections: {
       type: 'array',
       minItems: 1,
@@ -177,8 +177,8 @@ async function requestLesson($: EngineInterface, focus: string) {
   await $.clock.sleep(200)
   await openPane($)
   const text =
-    `Teach back the work done in this session${focus ? `, focusing on: ${focus}` : ''}. ` +
-    `Use the teach-back:lesson skill: teach the task, the idea behind the solution and where it lives in the code, then deliver it with the ${TOOL} tool.`
+    `Teach back this session${focus ? `, focusing on: ${focus}` : ''}. ` +
+    `Use the teach-back:lesson skill: start from how it works today, list what's there, show how that differs from what's needed, then the steps that close the gap, and deliver it with the ${TOOL} tool.`
   // The queued prompt starts once this dispatch is over, so don't hold the dispatch for it.
   $.clock.after(0, () => void $.prompt.submit({ text }))
 }
@@ -455,8 +455,8 @@ export const register: Register = on => {
       isDeferred: true,
       inputSchema: SCHEMA,
       description:
-        'Shows the person an interactive lesson and quiz on work done in this session, in the Teach-back pane: ' +
-        'sections they read first (the problem, the idea behind the solution, why this way, where it lives in the code, what to take to the next task), then questions they answer. ' +
+        'Shows the person an interactive lesson and quiz on this session, before or after the code is written, in the Teach-back pane: ' +
+        'sections they read first (how it works today, what is there, how that differs from what is needed, the idea and the steps that close the gap, what is decided and still open, what to take to the next task), then questions they answer. ' +
         'Load the teach-back:lesson skill before calling it: it says how to build a good lesson. Never write the lesson in chat instead.',
     })
     await $.command.register({ name: 'teach-back', description: "Get a lesson and quiz on this session's work", argumentHint: '[what to focus on]' })

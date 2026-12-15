@@ -1,7 +1,7 @@
 {
   "name": "teach-back",
-  "version": "0.2.1",
-  "description": "Teaches back work the agent did on its own (a handed-over ticket, a bug): a lesson on the task, the idea behind the solution and where it lives, then a quiz, in a pane beside the chat.",
+  "version": "0.3.0",
+  "description": "Teaches back a task the agent worked on (a handed-over ticket, a bug, an investigation): a lesson on how it works today, what has to change and the steps that close the gap, then a quiz, in a pane beside the chat.",
   "author": {
     "name": "Personal AI Setup"
   },
