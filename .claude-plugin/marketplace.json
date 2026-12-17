@@ -88,15 +88,6 @@
       "source": "./claude/plugins/scope"
     },
     {
-      "name": "journal",
-      "description": "Per-turn change journal written by hooks: one on-device-model line per changed file, shown at the next session start and handed to an optional issue-tracker sink.",
-      "author": {
-        "name": "Personal AI Setup"
-      },
-      "category": "development",
-      "source": "./claude/plugins/journal"
-    },
-    {
       "name": "teach-back",
       "description": "Teaches back work you handed over: a lesson on the task, the idea behind the solution and where it lives, then a quiz, in a pane beside the chat (/teach-back, or the Teach me button after a turn that changed files).",
       "author": {

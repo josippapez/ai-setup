@@ -29,13 +29,6 @@
   ]
  },
  {
-  "id": "ai-05",
-  "q": "What does an external issue tracker have to be given by this setup so it hears what each turn changed?",
-  "expected": [
-   "claude/plugins/journal/README.md"
-  ]
- },
- {
   "id": "ai-06",
   "q": "The hook that lists files I touched but did not mention in my answer used to interrupt me; why does it no longer do that?",
   "expected": [

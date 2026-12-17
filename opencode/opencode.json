@@ -5,8 +5,7 @@
     "./plugins/rtk",
     "./plugins/format-lint-edited-files",
     "./plugins/git-move-guard",
-    "./plugins/dev-core",
-    "./plugins/journal"
+    "./plugins/dev-core"
   ],
   "skills": ["./skills"],
   "permissions": [
