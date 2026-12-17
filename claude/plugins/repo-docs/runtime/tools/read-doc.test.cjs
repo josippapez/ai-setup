@@ -20,6 +20,28 @@ test('compact:true returns the minified rendering', () => {
   assert.strictEqual(readDocTool.execute({ path: 'a.md', compact: true }, ctx), 'Title See docs .');
 });
 
+test('startLine and endLine return just those lines, inclusive', () => {
+  fs.writeFileSync(path.join(root, 'lines.md'), 'one\ntwo\nthree\nfour\nfive\n');
+  assert.strictEqual(readDocTool.execute({ path: 'lines.md', startLine: 2, endLine: 4 }, ctx), 'two\nthree\nfour');
+  assert.strictEqual(readDocTool.execute({ path: 'lines.md', startLine: 4 }, ctx), 'four\nfive');
+  assert.strictEqual(readDocTool.execute({ path: 'lines.md', endLine: 2 }, ctx), 'one\ntwo');
+  assert.strictEqual(readDocTool.execute({ path: 'lines.md', startLine: 5, endLine: 99 }, ctx), 'five');
+  assert.strictEqual(readDocTool.execute({ path: 'lines.md', startLine: 2, endLine: 2, compact: true }, ctx), 'two');
+});
+
+test('a range that cannot be read says why', () => {
+  assert.strictEqual(
+    readDocTool.execute({ path: 'lines.md', startLine: 6 }, ctx),
+    'startLine 6 is past the end of lines.md (5 lines).',
+  );
+  assert.strictEqual(readDocTool.execute({ path: 'lines.md', startLine: 0 }, ctx), 'startLine must be a whole number, 1 or more.');
+  assert.strictEqual(readDocTool.execute({ path: 'lines.md', endLine: 1.5 }, ctx), 'endLine must be a whole number, 1 or more.');
+  assert.strictEqual(
+    readDocTool.execute({ path: 'lines.md', startLine: 4, endLine: 2 }, ctx),
+    'endLine 2 is before startLine 4.',
+  );
+});
+
 test('rejects paths outside the root and files over the size cap', () => {
   assert.strictEqual(readDocTool.execute({ path: '../etc/passwd' }, ctx), 'Path is outside the repository root.');
   fs.writeFileSync(path.join(root, 'big.md'), 'x'.repeat(100));

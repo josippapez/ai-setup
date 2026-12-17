@@ -21,7 +21,7 @@ function compactText(input) {
 const definition = {
   name: 'read_doc',
   description:
-    'Open one repository file by its repo-relative path. USE right after find_docs/list_docs to read a result, or whenever you already know the path — prefer this over answering from memory about this repo or reading a file blind. Not limited to docs — any text file inside the repo root works, but files over 512 KiB are rejected and paths escaping the root are blocked. Returns the raw contents by default, so the line numbers find_docs gives stay valid; pass compact:true for a minified read (markdown syntax, images, and URLs stripped; whitespace collapsed) that costs fewer tokens.',
+    'Open one repository file by its repo-relative path. USE right after find_docs/list_docs to read a result, or whenever you already know the path — prefer this over answering from memory about this repo or reading a file blind. Not limited to docs — any text file inside the repo root works, but files over 512 KiB are rejected and paths escaping the root are blocked. Returns the raw contents by default, so the line numbers find_docs gives stay valid; pass startLine/endLine to read only those lines, such as the section around a find_docs hit, and compact:true for a minified read (markdown syntax, images, and URLs stripped; whitespace collapsed) that costs fewer tokens.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -36,15 +36,45 @@ const definition = {
         description:
           'true returns a minified rendering (markdown syntax, images, and URLs stripped; whitespace collapsed) for fewer tokens. Default false returns the raw file.',
       },
+      startLine: {
+        type: 'integer',
+        minimum: 1,
+        description: 'First line to return, 1-based. Leave out to start at line 1.',
+      },
+      endLine: {
+        type: 'integer',
+        minimum: 1,
+        description: 'Last line to return, inclusive. Leave out to read to the end; a value past the end is clamped.',
+      },
     },
     required: ['path'],
     additionalProperties: false,
   },
 };
 
+function rangeError({ startLine, endLine }) {
+  for (const [name, value] of [['startLine', startLine], ['endLine', endLine]]) {
+    if (value !== undefined && !(Number.isInteger(value) && value >= 1))
+      return `${name} must be a whole number, 1 or more.`;
+  }
+  if (startLine !== undefined && endLine !== undefined && endLine < startLine)
+    return `endLine ${endLine} is before startLine ${startLine}.`;
+  return null;
+}
+
+function sliceLines(content, relPath, startLine = 1, endLine = Infinity) {
+  const lines = content.split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  if (startLine > lines.length)
+    return { error: `startLine ${startLine} is past the end of ${relPath} (${lines.length} lines).` };
+  return { text: lines.slice(startLine - 1, endLine).join('\n') };
+}
+
 function execute(args, context) {
   const relPath = String(args.path || '').trim();
   if (!relPath) return 'Please provide a non-empty path.';
+  const badRange = rangeError(args);
+  if (badRange) return badRange;
   const absPath = resolveInsideRoot(context.root, relPath);
   if (!absPath) return 'Path is outside the repository root.';
   let stat;
@@ -57,7 +87,12 @@ function execute(args, context) {
   if (stat.size > context.maxFileSizeBytes)
     return `File too large (${stat.size} bytes, max ${context.maxFileSizeBytes}): ${relPath}`;
   try {
-    const content = fs.readFileSync(absPath, 'utf8');
+    let content = fs.readFileSync(absPath, 'utf8');
+    if (args.startLine !== undefined || args.endLine !== undefined) {
+      const slice = sliceLines(content, relPath, args.startLine, args.endLine);
+      if (slice.error) return slice.error;
+      content = slice.text;
+    }
     return args.compact === true ? compactText(content) : content;
   } catch (err) {
     return `Read error: ${err.message}`;
