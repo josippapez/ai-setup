@@ -22,10 +22,13 @@ const MAX_FILE_BYTES = 1_000_000;
 // Bumped 6 -> 7 when the index became one line per record with packed vectors,
 // and the embedder moved to 8-bit weights.
 // Bumped 7 -> 8 when records gained a content hash, so a checkout with new mtimes reuses unchanged chunks.
-// Bumped 8 -> 10 when each chunk kept one vector instead of two (10 matches the Claude copy).
+// Bumped 8 -> 9 when vectors became int8. An 8 build reused "i8:" lines as Float32 and wrote
+// 97-number garbage vectors that no version could load; the bump makes it re-embed instead.
+// Bumped 9 -> 10 when each chunk kept one vector instead of two.
 const SCHEMA_VERSION = 10;
-// Version 8 indexes hold a second vector per chunk that reading drops, so they are reused.
-const REUSABLE_SCHEMA_VERSIONS = new Set([8, SCHEMA_VERSION]);
+// Version 8 indexes hold Float32 vectors that this version still reads, and 8 and 9 hold a
+// second vector per chunk that reading drops, so all three are reused.
+const REUSABLE_SCHEMA_VERSIONS = new Set([8, 9, SCHEMA_VERSION]);
 
 function indexPath(context) { return path.join(context.root, CONFIG_DIR, 'repo-docs', 'repo-docs-index.json'); }
 function metaPath(context) { return path.join(path.dirname(indexPath(context)), 'repo-docs-index.meta.json'); }
